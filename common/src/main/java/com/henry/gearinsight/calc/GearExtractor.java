@@ -2,6 +2,7 @@ package com.henry.gearinsight.calc;
 
 import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -9,8 +10,23 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ElytraItem;
 import net.minecraft.world.item.Equipable;
+import net.minecraft.world.item.FishingRodItem;
+import net.minecraft.world.item.HoeItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.item.PickaxeItem;
+import net.minecraft.world.item.ShearsItem;
+import net.minecraft.world.item.ShieldItem;
+import net.minecraft.world.item.ShovelItem;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.TridentItem;
+import net.minecraft.world.item.component.Tool;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -19,8 +35,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Extracts Minecraft 1.21.1 attribute modifiers and enchantments from {@link ItemStack}s
- * into dependency-free {@link CombatMath} input records.
+ * Extracts Minecraft 1.21.1 attribute modifiers, tool components, durability, and enchantments
+ * from {@link ItemStack}s into dependency-free {@link CombatMath} input records.
  */
 public final class GearExtractor {
 
@@ -41,17 +57,20 @@ public final class GearExtractor {
      */
     public enum GearKind {
         WEAPON,
+        RANGED,
         ARMOR,
+        TOOL,
+        UTILITY,
         NONE
     }
 
     /**
      * Extracted stats for a single armor piece plus its situational protection level.
      *
-     * @param armor                 Armor points contributed by this piece.
-     * @param toughness             Armor toughness contributed by this piece.
-     * @param protectionLevel       General Protection enchantment level.
-     * @param specializedProtLevel  Combined Fire/Blast/Projectile Protection level (situational).
+     * @param armor                Armor points contributed by this piece.
+     * @param toughness            Armor toughness contributed by this piece.
+     * @param protectionLevel      General Protection enchantment level.
+     * @param specializedProtLevel Combined Fire/Blast/Projectile Protection level (situational).
      */
     public record ArmorPieceStats(
             double armor,
@@ -68,7 +87,8 @@ public final class GearExtractor {
     }
 
     /**
-     * Classifies an {@link ItemStack} as armor, weapon, or non-combat item.
+     * Classifies an {@link ItemStack} into melee weapon, ranged weapon, armor, mining tool,
+     * utility equipment, or non-gear item.
      *
      * @param stack  The item stack to classify.
      * @param player Optional player context for base attribute values.
@@ -81,8 +101,17 @@ public final class GearExtractor {
         if (isArmor(stack)) {
             return GearKind.ARMOR;
         }
+        if (isRanged(stack)) {
+            return GearKind.RANGED;
+        }
+        if (isMiningTool(stack)) {
+            return GearKind.TOOL;
+        }
         if (isWeapon(stack, player)) {
             return GearKind.WEAPON;
+        }
+        if (isUtilityGear(stack)) {
+            return GearKind.UTILITY;
         }
         return GearKind.NONE;
     }
@@ -218,12 +247,59 @@ public final class GearExtractor {
     }
 
     /**
+     * Determines whether an item stack is a bow or crossbow.
+     *
+     * @param stack Item stack to inspect.
+     * @return {@code true} if ranged weapon.
+     */
+    public static boolean isRanged(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        Item item = stack.getItem();
+        return item instanceof BowItem || item instanceof CrossbowItem;
+    }
+
+    /**
+     * Determines whether an item stack is a dedicated mining/harvesting tool
+     * (excluding swords, axes, tridents, and maces, which are classified as {@link GearKind#WEAPON}).
+     *
+     * @param stack Item stack to inspect.
+     * @return {@code true} if mining tool.
+     */
+    public static boolean isMiningTool(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        Item item = stack.getItem();
+        if (item instanceof PickaxeItem || item instanceof ShovelItem
+                || item instanceof HoeItem || item instanceof ShearsItem) {
+            return true;
+        }
+        if (item instanceof SwordItem || item instanceof AxeItem
+                || item instanceof TridentItem || item instanceof MaceItem) {
+            return false;
+        }
+        return extractBaseMiningSpeed(stack) > 1.5;
+    }
+
+    /**
+     * Determines whether an item stack is utility equipment (elytra, shield, or fishing rod).
+     *
+     * @param stack Item stack to inspect.
+     * @return {@code true} if utility equipment.
+     */
+    public static boolean isUtilityGear(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        Item item = stack.getItem();
+        return item instanceof ElytraItem || item instanceof ShieldItem || item instanceof FishingRodItem;
+    }
+
+    /**
      * Aggregates the player's 4-piece armor stats, optionally substituting a candidate piece
      * into {@code swapSlot} for nonlinear EHP / armor-toughness comparison.
-     *
-     * <p>General Protection is aggregated into {@link CombatMath.ArmorStats#protectionLevel()}, while
-     * {@code specializedProtLevel} is kept at {@code 0} so situational protections do not inflate
-     * general melee EHP.
      *
      * @param player    Player whose equipped armor forms the baseline.
      * @param swapSlot  Optional slot to replace with {@code swapStack}.
@@ -279,6 +355,65 @@ public final class GearExtractor {
     }
 
     /**
+     * Extracts ranged stats for a bow or crossbow.
+     *
+     * @param stack Ranged weapon stack.
+     * @return {@link CombatMath.RangedStats}.
+     */
+    public static CombatMath.RangedStats extractRangedStats(ItemStack stack) {
+        boolean isCrossbow = stack != null && stack.getItem() instanceof CrossbowItem;
+        return new CombatMath.RangedStats(
+                isCrossbow,
+                getEnchantmentLevel(stack, Enchantments.POWER),
+                getEnchantmentLevel(stack, Enchantments.QUICK_CHARGE),
+                getEnchantmentLevel(stack, Enchantments.MULTISHOT),
+                getEnchantmentLevel(stack, Enchantments.PIERCING),
+                getEnchantmentLevel(stack, Enchantments.FLAME)
+        );
+    }
+
+    /**
+     * Extracts the primary base mining speed from the {@link DataComponents#TOOL} component.
+     *
+     * @param stack Tool item stack.
+     * @return Highest rule mining speed, or {@code defaultMiningSpeed}, or {@code 1.0}.
+     */
+    public static double extractBaseMiningSpeed(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return 1.0;
+        }
+        Tool tool = stack.get(DataComponents.TOOL);
+        if (tool == null) {
+            return 1.0;
+        }
+        double best = Math.max(1.0, tool.defaultMiningSpeed());
+        for (Tool.Rule rule : tool.rules()) {
+            if (rule.speed().isPresent()) {
+                double s = rule.speed().get();
+                if (Double.isFinite(s) && s > best) {
+                    best = s;
+                }
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Extracts mining speed, durability, Efficiency, and Unbreaking for a tool or utility item.
+     *
+     * @param stack Item stack to inspect.
+     * @return {@link CombatMath.ToolStats}.
+     */
+    public static CombatMath.ToolStats extractToolStats(ItemStack stack) {
+        double baseSpeed = extractBaseMiningSpeed(stack);
+        int eff = getEnchantmentLevel(stack, Enchantments.EFFICIENCY);
+        int maxDur = stack != null ? Math.max(0, stack.getMaxDamage()) : 0;
+        int dmg = stack != null ? Math.max(0, stack.getDamageValue()) : 0;
+        int unbreaking = getEnchantmentLevel(stack, Enchantments.UNBREAKING);
+        return new CombatMath.ToolStats(baseSpeed, eff, maxDur, dmg, unbreaking);
+    }
+
+    /**
      * Determines whether an item stack acts as a melee weapon (either increases main-hand attack
      * damage above the player's base damage or carries melee damage enchantments).
      *
@@ -287,7 +422,7 @@ public final class GearExtractor {
      * @return {@code true} if treated as a melee weapon.
      */
     public static boolean isWeapon(ItemStack stack, Player player) {
-        if (stack == null || stack.isEmpty() || isArmor(stack)) {
+        if (stack == null || stack.isEmpty() || isArmor(stack) || isRanged(stack) || isMiningTool(stack)) {
             return false;
         }
         double baseDamage = safeBaseAttribute(player, Attributes.ATTACK_DAMAGE, DEFAULT_PLAYER_ATTACK_DAMAGE);

@@ -26,6 +26,11 @@ Hover over any helmet, chestplate, leggings, or boots to see the **true net impa
 * **Combined Damage Reduction % & EHP**: accurate 1.21.1 reduction % on a true `0–100%` bar and Effective Health (`EHP`) delta against a 10-damage reference hit
 * **Hold `[Shift]` Set & Enchant Details**: reveals your swapped 4-piece `Armor | Toughness | Protection` totals plus concrete bonuses for **Protection**, **Fire/Blast/Projectile Protection**, **Feather Falling**, **Thorns**, **Respiration**, **Depth Strider**, **Soul Speed**, and **Swift Sneak**
 
+### Ranged, Tool & Utility Gear Support
+* **Bows & Crossbows**: calculates full-draw shot & average crit damage, charge duration (`Quick Charge`), arrow spread (`Multishot`), and sustained DPS, plus **Power**, **Punch**, **Flame**, **Infinity**, and **Piercing** details on `Shift`
+* **Mining Tools (Pickaxes, Shovels, Hoes, Shears)**: computes real mining speed with **Efficiency** (`+lvl²+1`), effective remaining durability with **Unbreaking**, and exact **Fortune** drop multipliers (`1.33x / 1.75x / 2.2x`) + **Silk Touch** on `Shift` *(Axes show full combat DPS plus chopping enchants)*
+* **Elytra, Shields & Fishing Rods**: shows effective durability, estimated **Elytra glide minutes**, **Shield** block coverage, and **Lure** bite-wait reduction alongside **Luck of the Sea**, **Mending**, and curses
+
 ### Pure Client-Side & Modpack Friendly
 * **Zero Server Requirements**: install only on your client—works seamlessly in singleplayer, LAN worlds, and vanilla or third-party multiplayer servers
 * **Modded Gear Support**: reads standard Minecraft `1.21.1` attribute modifiers (`ATTACK_DAMAGE`, `ATTACK_SPEED`, `ARMOR`, `ARMOR_TOUGHNESS`) and enchantments, making it compatible with modded weapons and armor out of the box

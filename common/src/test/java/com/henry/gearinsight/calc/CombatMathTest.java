@@ -167,4 +167,52 @@ class CombatMathTest {
         assertEquals(0.0, delta.flatDiff(), TOLERANCE);
         assertEquals(0.0, delta.percentDiff(), TOLERANCE);
     }
+
+    @Test
+    void rangedBowAndCrossbowMetricsMatchVanilla() {
+        CombatMath.RangedMetrics plainBow = CombatMath.calculateRangedMetrics(
+                new CombatMath.RangedStats(false, 0, 0, 0, 0, 0)
+        );
+        assertEquals(6.0, plainBow.baseHit(), TOLERANCE);
+        assertEquals(8.0, plainBow.avgCritHit(), TOLERANCE);
+        assertEquals(1.0, plainBow.drawSeconds(), TOLERANCE);
+        assertEquals(8.0, plainBow.dps(), TOLERANCE);
+
+        CombatMath.RangedMetrics powerFiveBow = CombatMath.calculateRangedMetrics(
+                new CombatMath.RangedStats(false, 5, 0, 0, 0, 0)
+        );
+        assertEquals(14.0, powerFiveBow.baseHit(), TOLERANCE);
+        assertEquals(18.0, powerFiveBow.avgCritHit(), TOLERANCE);
+        assertEquals(18.0, powerFiveBow.dps(), TOLERANCE);
+
+        CombatMath.RangedMetrics plainCrossbow = CombatMath.calculateRangedMetrics(
+                new CombatMath.RangedStats(true, 0, 0, 0, 0, 0)
+        );
+        assertEquals(7.0, plainCrossbow.baseHit(), TOLERANCE);
+        assertEquals(9.0, plainCrossbow.avgCritHit(), TOLERANCE);
+        assertEquals(1.25, plainCrossbow.drawSeconds(), TOLERANCE);
+        assertEquals(7.2, plainCrossbow.dps(), TOLERANCE);
+
+        CombatMath.RangedMetrics qcThreeMultishot = CombatMath.calculateRangedMetrics(
+                new CombatMath.RangedStats(true, 0, 3, 1, 0, 0)
+        );
+        assertEquals(0.50, qcThreeMultishot.drawSeconds(), TOLERANCE);
+        assertEquals(18.0, qcThreeMultishot.dps(), TOLERANCE);
+        assertEquals(3, qcThreeMultishot.arrowCount());
+    }
+
+    @Test
+    void toolAndUnbreakingDurabilityMultipliersMatchVanilla() {
+        CombatMath.ToolMetrics netheritePick = CombatMath.calculateToolMetrics(
+                new CombatMath.ToolStats(9.0, 5, 2031, 0, 3)
+        );
+        assertEquals(35.0, netheritePick.effectiveMiningSpeed(), TOLERANCE);
+        assertEquals(8124.0, netheritePick.effectiveMaxDurability(), TOLERANCE);
+        assertEquals(8124.0, netheritePick.effectiveRemainingDurability(), TOLERANCE);
+
+        assertEquals(4.0, CombatMath.calculateEffectiveDurabilityMultiplier(3, false), TOLERANCE);
+        assertEquals(1.25, CombatMath.calculateEffectiveDurabilityMultiplier(1, true), TOLERANCE);
+        assertEquals(1.363636, CombatMath.calculateEffectiveDurabilityMultiplier(2, true), TOLERANCE);
+        assertEquals(1.428571, CombatMath.calculateEffectiveDurabilityMultiplier(3, true), TOLERANCE);
+    }
 }

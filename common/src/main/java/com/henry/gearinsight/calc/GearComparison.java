@@ -39,6 +39,46 @@ public final class GearComparison {
     }
 
     /**
+     * Evaluated bow/crossbow metrics and optional comparison deltas against the player's main-hand ranged weapon.
+     *
+     * @param stats           Extracted ranged stats.
+     * @param metrics         Evaluated bow/crossbow metrics.
+     * @param equippedMetrics Main-hand ranged metrics if holding a bow/crossbow, or {@code null}.
+     * @param isEquipped      Whether the hovered stack is in the main hand.
+     * @param dpsDelta        Sustained DPS delta vs equipped ranged weapon, or {@code null}.
+     * @param shotDelta       Average crit shot damage delta vs equipped ranged weapon, or {@code null}.
+     */
+    public record RangedComparison(
+            CombatMath.RangedStats stats,
+            CombatMath.RangedMetrics metrics,
+            CombatMath.RangedMetrics equippedMetrics,
+            boolean isEquipped,
+            CombatMath.Delta dpsDelta,
+            CombatMath.Delta shotDelta
+    ) {
+    }
+
+    /**
+     * Evaluated mining tool metrics and optional comparison deltas against the player's main-hand tool.
+     *
+     * @param stats           Extracted tool stats.
+     * @param metrics         Evaluated mining speed and effective durability.
+     * @param equippedMetrics Main-hand tool metrics if holding a mining tool, or {@code null}.
+     * @param isEquipped      Whether the hovered stack is in the main hand.
+     * @param speedDelta      Mining speed delta vs equipped tool, or {@code null}.
+     * @param durabilityDelta Effective max durability delta vs equipped tool, or {@code null}.
+     */
+    public record ToolComparison(
+            CombatMath.ToolStats stats,
+            CombatMath.ToolMetrics metrics,
+            CombatMath.ToolMetrics equippedMetrics,
+            boolean isEquipped,
+            CombatMath.Delta speedDelta,
+            CombatMath.Delta durabilityDelta
+    ) {
+    }
+
+    /**
      * Evaluated full-set armor metrics (with candidate piece virtually swapped into its slot)
      * and comparison deltas against the player's current armor set.
      *
@@ -126,6 +166,60 @@ public final class GearComparison {
                 critDpsDelta,
                 hitDelta
         );
+    }
+
+    /**
+     * Builds a {@link RangedComparison} for a bow or crossbow relative to {@code player}'s main hand.
+     *
+     * @param stack  Candidate bow or crossbow stack.
+     * @param player Player context.
+     * @return Computed ranged comparison.
+     */
+    public static RangedComparison compareRanged(ItemStack stack, Player player) {
+        CombatMath.RangedStats stats = GearExtractor.extractRangedStats(stack);
+        CombatMath.RangedMetrics metrics = CombatMath.calculateRangedMetrics(stats);
+
+        ItemStack equipped = player.getMainHandItem();
+        boolean isEquipped = stack == equipped;
+
+        CombatMath.RangedMetrics equippedMetrics = null;
+        CombatMath.Delta dpsDelta = null;
+        CombatMath.Delta shotDelta = null;
+
+        if (!isEquipped && GearExtractor.isRanged(equipped)) {
+            equippedMetrics = CombatMath.calculateRangedMetrics(GearExtractor.extractRangedStats(equipped));
+            dpsDelta = CombatMath.calculateDelta(metrics.dps(), equippedMetrics.dps());
+            shotDelta = CombatMath.calculateDelta(metrics.avgCritHit(), equippedMetrics.avgCritHit());
+        }
+
+        return new RangedComparison(stats, metrics, equippedMetrics, isEquipped, dpsDelta, shotDelta);
+    }
+
+    /**
+     * Builds a {@link ToolComparison} for a mining tool relative to {@code player}'s main-hand tool.
+     *
+     * @param stack  Candidate mining tool stack.
+     * @param player Player context.
+     * @return Computed tool comparison.
+     */
+    public static ToolComparison compareTool(ItemStack stack, Player player) {
+        CombatMath.ToolStats stats = GearExtractor.extractToolStats(stack);
+        CombatMath.ToolMetrics metrics = CombatMath.calculateToolMetrics(stats);
+
+        ItemStack equipped = player.getMainHandItem();
+        boolean isEquipped = stack == equipped;
+
+        CombatMath.ToolMetrics equippedMetrics = null;
+        CombatMath.Delta speedDelta = null;
+        CombatMath.Delta durabilityDelta = null;
+
+        if (!isEquipped && GearExtractor.isMiningTool(equipped)) {
+            equippedMetrics = CombatMath.calculateToolMetrics(GearExtractor.extractToolStats(equipped));
+            speedDelta = CombatMath.calculateDelta(metrics.effectiveMiningSpeed(), equippedMetrics.effectiveMiningSpeed());
+            durabilityDelta = CombatMath.calculateDelta(metrics.effectiveMaxDurability(), equippedMetrics.effectiveMaxDurability());
+        }
+
+        return new ToolComparison(stats, metrics, equippedMetrics, isEquipped, speedDelta, durabilityDelta);
     }
 
     /**

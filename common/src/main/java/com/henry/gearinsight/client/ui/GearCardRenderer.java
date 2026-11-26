@@ -13,7 +13,12 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ElytraItem;
+import net.minecraft.world.item.FishingRodItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ShieldItem;
+import net.minecraft.world.item.enchantment.Enchantments;
 
 import java.util.List;
 import java.util.Locale;
@@ -21,8 +26,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Renders GearInsight's vibrant RPG pixel-art comparison side card next to vanilla tooltips,
- * featuring parallel Normal/Crit columns, chunky 10-cell partial-fill true-ratio bars,
- * and Shift-expandable enchantment &amp; 4-piece set details.
+ * supporting melee weapons, bows/crossbows, armor, mining tools, and utility equipment
+ * with chunky 10-cell partial-fill true-ratio bars and Shift-expandable enchantment details.
  */
 public final class GearCardRenderer {
 
@@ -106,33 +111,33 @@ public final class GearCardRenderer {
 
         try {
             boolean showDetails = Screen.hasShiftDown();
-            GearExtractor.GearKind kind = GearExtractor.classify(stack, player);
-            if (kind == GearExtractor.GearKind.WEAPON) {
-                renderWeaponCard(
-                        guiGraphics,
-                        font,
-                        stack,
+            switch (GearExtractor.classify(stack, player)) {
+                case WEAPON -> renderWeaponCard(
+                        guiGraphics, font, stack,
                         GearComparison.compareWeapon(stack, player, GearInsightState.getActiveTarget()),
-                        showDetails,
-                        tooltipX,
-                        tooltipY,
-                        tooltipW,
-                        tooltipH
+                        showDetails, tooltipX, tooltipY, tooltipW, tooltipH
                 );
-            } else if (kind == GearExtractor.GearKind.ARMOR) {
-                GearComparison.ArmorComparison comparison = GearComparison.compareArmor(stack, player);
-                if (comparison != null) {
-                    renderArmorCard(
-                            guiGraphics,
-                            font,
-                            stack,
-                            comparison,
-                            showDetails,
-                            tooltipX,
-                            tooltipY,
-                            tooltipW,
-                            tooltipH
-                    );
+                case RANGED -> renderRangedCard(
+                        guiGraphics, font, stack,
+                        GearComparison.compareRanged(stack, player),
+                        showDetails, tooltipX, tooltipY, tooltipW, tooltipH
+                );
+                case ARMOR -> {
+                    GearComparison.ArmorComparison comparison = GearComparison.compareArmor(stack, player);
+                    if (comparison != null) {
+                        renderArmorCard(guiGraphics, font, stack, comparison, showDetails, tooltipX, tooltipY, tooltipW, tooltipH);
+                    }
+                }
+                case TOOL -> renderToolCard(
+                        guiGraphics, font, stack,
+                        GearComparison.compareTool(stack, player),
+                        showDetails, tooltipX, tooltipY, tooltipW, tooltipH
+                );
+                case UTILITY -> renderUtilityCard(
+                        guiGraphics, font, stack, player, showDetails, tooltipX, tooltipY, tooltipW, tooltipH
+                );
+                case NONE -> {
+                    // Non-equipment items display no side card.
                 }
             }
         } catch (Throwable t) {
@@ -170,7 +175,7 @@ public final class GearCardRenderer {
             headerTag = targetBadge(cmp.activeTarget());
             headerTagColor = COLOR_TEXT_TARGET;
         } else if (cmp.isEquipped()) {
-            headerTag = Component.literal("[").append(Component.translatable("gearinsight.card.equipped")).append("]");
+            headerTag = equippedBadge();
             headerTagColor = COLOR_TEXT_EQUIPPED;
         } else if (cmp.dpsDelta() != null) {
             headerTag = Component.translatable("gearinsight.card.vs_mainhand");
@@ -192,7 +197,6 @@ public final class GearCardRenderer {
         Component critDelta = hasDeltas ? numericDeltaComp(cmp.critDpsDelta(), false) : Component.empty();
 
         List<EnchantmentBonusExtractor.EnchantBonus> bonuses = EnchantmentBonusExtractor.extractWeaponBonuses(stack);
-        boolean hasEnchants = !bonuses.isEmpty();
         Component enchantTitle = Component.translatable("gearinsight.card.enchant_bonuses");
         Component shiftHint = Component.translatable("gearinsight.hint.shift_weapon");
 
@@ -206,30 +210,13 @@ public final class GearCardRenderer {
                         )
                 )
         );
-        int colW = Math.max(58, colContentW + 8);
-        int tableW = colW * 2 + 1;
-
+        int tableW = Math.max(58, colContentW + 8) * 2 + 1;
         int headerW = 12 + font.width(title) + (headerTag.getString().isEmpty() ? 0 : 6 + font.width(headerTag));
-        int maxW = Math.max(headerW, tableW);
-        if (hasEnchants) {
-            if (showDetails) {
-                maxW = Math.max(maxW, font.width(enchantTitle));
-                for (EnchantmentBonusExtractor.EnchantBonus b : bonuses) {
-                    maxW = Math.max(maxW, font.width(b.label()) + 10 + font.width(b.effect()));
-                }
-            } else {
-                maxW = Math.max(maxW, font.width(shiftHint));
-            }
-        }
+        int maxW = Math.max(headerW, Math.max(tableW, measureBonusWidth(font, bonuses, showDetails, enchantTitle, shiftHint)));
 
         int cardW = Math.max(MIN_CARD_WIDTH, maxW + PADDING * 2);
         int colRowsH = (hasDeltas ? 4 : 3) * (ROW_HEIGHT - 1) + 2;
-        int bottomH = 0;
-        if (hasEnchants) {
-            bottomH = showDetails
-                    ? (5 + ROW_HEIGHT + bonuses.size() * ROW_HEIGHT)
-                    : (3 + ROW_HEIGHT - 1);
-        }
+        int bottomH = measureBonusHeight(bonuses, showDetails, true);
         int cardH = PADDING + 11 + 4 + colRowsH + 3 + BAR_HEIGHT + bottomH + PADDING - 1;
 
         CardLayout.CardPos pos = CardLayout.computePosition(ttX, ttY, ttW, ttH, cardW, cardH, g.guiWidth(), g.guiHeight());
@@ -279,36 +266,120 @@ public final class GearCardRenderer {
 
             double eqDps = cmp.equippedMetrics() != null ? cmp.equippedMetrics().sustainedDps() : -1.0;
             double dpsScale = CardLayout.computeBarScale(active.sustainedDps(), eqDps, 24.0);
-            CardLayout.BarFill dpsFill = CardLayout.computeBarFill(active.sustainedDps(), eqDps, dpsScale);
-            drawPartialChunkyBar(g, x + PADDING, cy, innerW, dpsFill, COLOR_BAR_WEAPON_BASE);
+            drawPartialChunkyBar(g, x + PADDING, cy, innerW,
+                    CardLayout.computeBarFill(active.sustainedDps(), eqDps, dpsScale), COLOR_BAR_WEAPON_BASE);
             cy += BAR_HEIGHT;
 
-            if (hasEnchants) {
-                if (showDetails) {
-                    cy += 3;
-                    g.fill(x + PADDING, cy, x + cardW - PADDING, cy + 1, COLOR_GRID_LINE);
-                    cy += 3;
-                    drawCentered(g, font, enchantTitle, x + cardW / 2, cy, COLOR_TEXT_MUTED);
-                    cy += ROW_HEIGHT;
-                    for (EnchantmentBonusExtractor.EnchantBonus bonus : bonuses) {
-                        drawSplitRow(
-                                g,
-                                font,
-                                bonus.label(),
-                                bonus.effect(),
-                                x + PADDING,
-                                cy,
-                                innerW,
-                                bonus.labelColor(),
-                                bonus.effectColor()
-                        );
-                        cy += ROW_HEIGHT;
-                    }
-                } else {
-                    cy += 3;
-                    drawCentered(g, font, shiftHint, x + cardW / 2, cy, COLOR_TEXT_MUTED);
-                }
+            drawBonusSection(g, font, bonuses, showDetails, true, enchantTitle, shiftHint, x, cy, cardW, innerW);
+        } finally {
+            endCardPass(g);
+        }
+    }
+
+    private static void renderRangedCard(
+            GuiGraphics g,
+            Font font,
+            ItemStack stack,
+            GearComparison.RangedComparison cmp,
+            boolean showDetails,
+            int ttX,
+            int ttY,
+            int ttW,
+            int ttH
+    ) {
+        CombatMath.RangedMetrics m = cmp.metrics();
+        Component title = Component.translatable("gearinsight.card.title.ranged");
+        Component headerTag = cmp.isEquipped()
+                ? equippedBadge()
+                : (cmp.dpsDelta() != null ? Component.translatable("gearinsight.card.vs_mainhand") : Component.empty());
+        int headerTagColor = cmp.isEquipped() ? COLOR_TEXT_EQUIPPED : COLOR_TEXT_MUTED;
+
+        Component shotHdr = Component.translatable("gearinsight.col.shot");
+        Component tempoHdr = Component.translatable("gearinsight.col.charge");
+        Component shotBase = Component.translatable("gearinsight.unit.hit_val", fmt(m.baseHit()));
+        Component shotCrit = m.arrowCount() > 1
+                ? Component.translatable("gearinsight.unit.crit_multi", fmt(m.avgCritHit()), m.arrowCount())
+                : Component.translatable("gearinsight.unit.crit_val", fmt(m.avgCritHit()));
+        Component drawVal = Component.translatable("gearinsight.unit.seconds", fmtTrim(m.drawSeconds()));
+        Component dpsVal = Component.literal(fmt(m.dps()) + " DPS");
+
+        boolean hasDeltas = cmp.dpsDelta() != null && cmp.shotDelta() != null;
+        Component shotDelta = hasDeltas ? numericDeltaComp(cmp.shotDelta(), false) : Component.empty();
+        Component dpsDelta = hasDeltas ? numericDeltaComp(cmp.dpsDelta(), false) : Component.empty();
+
+        List<EnchantmentBonusExtractor.EnchantBonus> bonuses = EnchantmentBonusExtractor.extractRangedBonuses(stack);
+        Component enchantTitle = Component.translatable("gearinsight.card.enchant_bonuses");
+        Component shiftHint = Component.translatable("gearinsight.hint.shift_weapon");
+
+        int colContentW = Math.max(
+                Math.max(font.width(shotHdr), font.width(tempoHdr)),
+                Math.max(
+                        Math.max(font.width(shotBase), font.width(drawVal)),
+                        Math.max(
+                                Math.max(font.width(shotCrit), font.width(dpsVal)),
+                                Math.max(font.width(shotDelta), font.width(dpsDelta))
+                        )
+                )
+        );
+        int tableW = Math.max(58, colContentW + 8) * 2 + 1;
+        int headerW = 12 + font.width(title) + (headerTag.getString().isEmpty() ? 0 : 6 + font.width(headerTag));
+        int maxW = Math.max(headerW, Math.max(tableW, measureBonusWidth(font, bonuses, showDetails, enchantTitle, shiftHint)));
+
+        int cardW = Math.max(MIN_CARD_WIDTH, maxW + PADDING * 2);
+        int colRowsH = (hasDeltas ? 4 : 3) * (ROW_HEIGHT - 1) + 2;
+        int bottomH = measureBonusHeight(bonuses, showDetails, true);
+        int cardH = PADDING + 11 + 4 + colRowsH + 3 + BAR_HEIGHT + bottomH + PADDING - 1;
+
+        CardLayout.CardPos pos = CardLayout.computePosition(ttX, ttY, ttW, ttH, cardW, cardH, g.guiWidth(), g.guiHeight());
+        int x = pos.x();
+        int y = pos.y();
+        int innerW = cardW - PADDING * 2;
+
+        beginCardPass(g);
+        try {
+            drawCardBackground(g, CARD_WEAPON_TEX, x, y, cardW, cardH);
+
+            int cy = y + PADDING;
+            drawIcon(g, 0, x + PADDING, cy - 1);
+            g.drawString(font, title, x + PADDING + 12, cy, COLOR_WEAPON_TITLE, true);
+            if (!headerTag.getString().isEmpty()) {
+                g.drawString(font, headerTag, x + cardW - PADDING - font.width(headerTag), cy, headerTagColor, cmp.isEquipped());
             }
+            cy += 11;
+            g.fillGradient(x + PADDING, cy, x + cardW - PADDING, cy + 1, COLOR_WEAPON_DIVIDER_L, COLOR_WEAPON_DIVIDER_R);
+            cy += 4;
+
+            int leftColCenter = x + PADDING + innerW / 4;
+            int dividerX = x + PADDING + innerW / 2;
+            int rightColCenter = x + PADDING + (innerW * 3) / 4;
+            g.fill(dividerX, cy, dividerX + 1, cy + colRowsH - 2, COLOR_GRID_LINE);
+
+            drawCentered(g, font, shotHdr, leftColCenter, cy, COLOR_TEXT_LABEL);
+            drawCentered(g, font, tempoHdr, rightColCenter, cy, COLOR_TEXT_LABEL);
+            cy += ROW_HEIGHT - 1;
+
+            drawCentered(g, font, shotBase, leftColCenter, cy, COLOR_TEXT_MAIN);
+            drawCentered(g, font, drawVal, rightColCenter, cy, COLOR_TEXT_MAIN);
+            cy += ROW_HEIGHT - 1;
+
+            drawCentered(g, font, shotCrit, leftColCenter, cy, COLOR_WEAPON_TITLE);
+            drawCentered(g, font, dpsVal, rightColCenter, cy, COLOR_WEAPON_TITLE);
+            cy += ROW_HEIGHT - 1;
+
+            if (hasDeltas) {
+                drawCentered(g, font, shotDelta, leftColCenter, cy, COLOR_TEXT_MAIN);
+                drawCentered(g, font, dpsDelta, rightColCenter, cy, COLOR_TEXT_MAIN);
+                cy += ROW_HEIGHT - 1;
+            }
+            cy += 3;
+
+            double eqDps = cmp.equippedMetrics() != null ? cmp.equippedMetrics().dps() : -1.0;
+            double dpsScale = CardLayout.computeBarScale(m.dps(), eqDps, 20.0);
+            drawPartialChunkyBar(g, x + PADDING, cy, innerW,
+                    CardLayout.computeBarFill(m.dps(), eqDps, dpsScale), COLOR_BAR_WEAPON_BASE);
+            cy += BAR_HEIGHT;
+
+            drawBonusSection(g, font, bonuses, showDetails, true, enchantTitle, shiftHint, x, cy, cardW, innerW);
         } finally {
             endCardPass(g);
         }
@@ -328,7 +399,7 @@ public final class GearCardRenderer {
         CombatMath.ArmorMetrics m = cmp.candidateSetMetrics();
         Component title = Component.translatable("gearinsight.card.title.armor");
         Component headerTag = cmp.isEquipped()
-                ? Component.literal("[").append(Component.translatable("gearinsight.card.equipped")).append("]")
+                ? equippedBadge()
                 : Component.translatable("gearinsight.card.set_swap");
         int headerTagColor = cmp.isEquipped() ? COLOR_TEXT_EQUIPPED : COLOR_TEXT_MUTED;
 
@@ -400,28 +471,16 @@ public final class GearCardRenderer {
 
             drawSplitRow(g, font, redLabel, redVal, x + PADDING, cy, innerW, COLOR_TEXT_LABEL, COLOR_TEXT_MAIN);
             cy += ROW_HEIGHT - 1;
-            drawPartialChunkyBar(
-                    g,
-                    x + PADDING,
-                    cy,
-                    innerW,
-                    CardLayout.computeBarFill(candRedPct, eqRedPct, 100.0),
-                    COLOR_BAR_ARMOR_RED
-            );
+            drawPartialChunkyBar(g, x + PADDING, cy, innerW,
+                    CardLayout.computeBarFill(candRedPct, eqRedPct, 100.0), COLOR_BAR_ARMOR_RED);
             cy += BAR_HEIGHT + 4;
 
             drawSplitRow(g, font, ehpLabel, ehpVal, x + PADDING, cy, innerW, COLOR_TEXT_LABEL, COLOR_TEXT_MAIN);
             cy += ROW_HEIGHT - 1;
             double eqEhp = cmp.equippedSetMetrics() != null ? cmp.equippedSetMetrics().effectiveHealth() : -1.0;
             double ehpScale = CardLayout.computeBarScale(m.effectiveHealth(), eqEhp, 200.0);
-            drawPartialChunkyBar(
-                    g,
-                    x + PADDING,
-                    cy,
-                    innerW,
-                    CardLayout.computeBarFill(m.effectiveHealth(), eqEhp, ehpScale),
-                    COLOR_BAR_ARMOR_EHP
-            );
+            drawPartialChunkyBar(g, x + PADDING, cy, innerW,
+                    CardLayout.computeBarFill(m.effectiveHealth(), eqEhp, ehpScale), COLOR_BAR_ARMOR_EHP);
             cy += BAR_HEIGHT + 4;
 
             if (showDetails) {
@@ -452,17 +511,8 @@ public final class GearCardRenderer {
                     g.fill(x + PADDING, cy, x + cardW - PADDING, cy + 1, COLOR_GRID_LINE);
                     cy += 3;
                     for (EnchantmentBonusExtractor.EnchantBonus bonus : bonuses) {
-                        drawSplitRow(
-                                g,
-                                font,
-                                bonus.label(),
-                                bonus.effect(),
-                                x + PADDING,
-                                cy,
-                                innerW,
-                                bonus.labelColor(),
-                                bonus.effectColor()
-                        );
+                        drawSplitRow(g, font, bonus.label(), bonus.effect(), x + PADDING, cy, innerW,
+                                bonus.labelColor(), bonus.effectColor());
                         cy += ROW_HEIGHT;
                     }
                 }
@@ -472,6 +522,258 @@ public final class GearCardRenderer {
         } finally {
             endCardPass(g);
         }
+    }
+
+    private static void renderToolCard(
+            GuiGraphics g,
+            Font font,
+            ItemStack stack,
+            GearComparison.ToolComparison cmp,
+            boolean showDetails,
+            int ttX,
+            int ttY,
+            int ttW,
+            int ttH
+    ) {
+        CombatMath.ToolMetrics m = cmp.metrics();
+        Component title = Component.translatable("gearinsight.card.title.tool");
+        Component headerTag = cmp.isEquipped()
+                ? equippedBadge()
+                : (cmp.speedDelta() != null ? Component.translatable("gearinsight.card.vs_mainhand") : Component.empty());
+        int headerTagColor = cmp.isEquipped() ? COLOR_TEXT_EQUIPPED : COLOR_TEXT_MUTED;
+
+        Component spdLabel = Component.translatable("gearinsight.metric.mining_speed");
+        Component spdVal = Component.literal(fmt(m.effectiveMiningSpeed()))
+                .append(numericDeltaComp(cmp.speedDelta(), false));
+
+        Component durLabel = Component.translatable("gearinsight.metric.eff_durability");
+        Component durVal = Component.literal(String.valueOf(Math.round(m.effectiveRemainingDurability())));
+
+        List<EnchantmentBonusExtractor.EnchantBonus> bonuses = EnchantmentBonusExtractor.extractToolBonuses(stack);
+        Component enchantTitle = Component.translatable("gearinsight.card.enchant_bonuses");
+        Component shiftHint = Component.translatable("gearinsight.hint.shift_weapon");
+
+        int headerW = 12 + font.width(title) + (headerTag.getString().isEmpty() ? 0 : 6 + font.width(headerTag));
+        int rowsW = Math.max(font.width(spdLabel) + 8 + font.width(spdVal), font.width(durLabel) + 8 + font.width(durVal));
+        int maxW = Math.max(headerW, Math.max(rowsW, measureBonusWidth(font, bonuses, showDetails, enchantTitle, shiftHint)));
+
+        int cardW = Math.max(MIN_CARD_WIDTH, maxW + PADDING * 2);
+        int bottomH = measureBonusHeight(bonuses, showDetails, true);
+        int cardH = PADDING + 11 + 4 + (ROW_HEIGHT - 1 + BAR_HEIGHT + 4) * 2 + bottomH + PADDING - 2;
+
+        CardLayout.CardPos pos = CardLayout.computePosition(ttX, ttY, ttW, ttH, cardW, cardH, g.guiWidth(), g.guiHeight());
+        int x = pos.x();
+        int y = pos.y();
+        int innerW = cardW - PADDING * 2;
+
+        beginCardPass(g);
+        try {
+            drawCardBackground(g, CARD_ARMOR_TEX, x, y, cardW, cardH);
+
+            int cy = y + PADDING;
+            drawIcon(g, 16, x + PADDING, cy - 1);
+            g.drawString(font, title, x + PADDING + 12, cy, COLOR_ARMOR_TITLE, true);
+            if (!headerTag.getString().isEmpty()) {
+                g.drawString(font, headerTag, x + cardW - PADDING - font.width(headerTag), cy, headerTagColor, cmp.isEquipped());
+            }
+            cy += 11;
+            g.fillGradient(x + PADDING, cy, x + cardW - PADDING, cy + 1, COLOR_ARMOR_DIVIDER_L, COLOR_ARMOR_DIVIDER_R);
+            cy += 4;
+
+            drawSplitRow(g, font, spdLabel, spdVal, x + PADDING, cy, innerW, COLOR_TEXT_LABEL, COLOR_TEXT_MAIN);
+            cy += ROW_HEIGHT - 1;
+            double eqSpd = cmp.equippedMetrics() != null ? cmp.equippedMetrics().effectiveMiningSpeed() : -1.0;
+            double spdScale = CardLayout.computeBarScale(m.effectiveMiningSpeed(), eqSpd, 35.0);
+            drawPartialChunkyBar(g, x + PADDING, cy, innerW,
+                    CardLayout.computeBarFill(m.effectiveMiningSpeed(), eqSpd, spdScale), COLOR_BAR_ARMOR_RED);
+            cy += BAR_HEIGHT + 4;
+
+            drawSplitRow(g, font, durLabel, durVal, x + PADDING, cy, innerW, COLOR_TEXT_LABEL, COLOR_TEXT_MAIN);
+            cy += ROW_HEIGHT - 1;
+            double durScale = Math.max(1.0, m.effectiveMaxDurability());
+            drawPartialChunkyBar(g, x + PADDING, cy, innerW,
+                    CardLayout.computeBarFill(m.effectiveRemainingDurability(), -1.0, durScale), COLOR_BAR_ARMOR_EHP);
+            cy += BAR_HEIGHT + 1;
+
+            drawBonusSection(g, font, bonuses, showDetails, true, enchantTitle, shiftHint, x, cy, cardW, innerW);
+        } finally {
+            endCardPass(g);
+        }
+    }
+
+    private static void renderUtilityCard(
+            GuiGraphics g,
+            Font font,
+            ItemStack stack,
+            Player player,
+            boolean showDetails,
+            int ttX,
+            int ttY,
+            int ttW,
+            int ttH
+    ) {
+        Item item = stack.getItem();
+        CombatMath.ToolStats stats = GearExtractor.extractToolStats(stack);
+        CombatMath.ToolMetrics metrics = CombatMath.calculateToolMetrics(stats);
+
+        boolean isElytra = item instanceof ElytraItem;
+        boolean isShield = item instanceof ShieldItem;
+        boolean isRod = item instanceof FishingRodItem;
+
+        Component title = Component.translatable(
+                isElytra ? "gearinsight.card.title.elytra"
+                        : (isShield ? "gearinsight.card.title.shield" : "gearinsight.card.title.utility")
+        );
+        boolean isEquipped = stack == player.getMainHandItem() || stack == player.getOffhandItem()
+                || stack == player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+        Component headerTag = isEquipped ? equippedBadge() : Component.empty();
+
+        Component primaryLabel = Component.translatable("gearinsight.metric.eff_durability");
+        Component primaryVal = Component.literal(String.valueOf(Math.round(metrics.effectiveRemainingDurability())));
+
+        Component secondaryLabel;
+        Component secondaryVal;
+        if (isElytra) {
+            secondaryLabel = Component.translatable("gearinsight.metric.glide_time");
+            secondaryVal = Component.translatable("gearinsight.unit.minutes", fmt(metrics.effectiveRemainingDurability() / 60.0));
+        } else if (isShield) {
+            secondaryLabel = Component.translatable("gearinsight.metric.block_power");
+            secondaryVal = Component.translatable("gearinsight.unit.full_block");
+        } else if (isRod) {
+            int lure = GearExtractor.getEnchantmentLevel(stack, Enchantments.LURE);
+            int maxWait = Math.max(5, 30 - lure * 5);
+            secondaryLabel = Component.translatable("gearinsight.metric.bite_wait");
+            secondaryVal = Component.literal("5-" + maxWait + "s");
+        } else {
+            secondaryLabel = Component.empty();
+            secondaryVal = Component.empty();
+        }
+
+        List<EnchantmentBonusExtractor.EnchantBonus> bonuses = EnchantmentBonusExtractor.extractUtilityBonuses(stack);
+        Component enchantTitle = Component.translatable("gearinsight.card.enchant_bonuses");
+        Component shiftHint = Component.translatable("gearinsight.hint.shift_weapon");
+
+        int headerW = 12 + font.width(title) + (headerTag.getString().isEmpty() ? 0 : 6 + font.width(headerTag));
+        int rowsW = Math.max(
+                font.width(primaryLabel) + 8 + font.width(primaryVal),
+                secondaryLabel.getString().isEmpty() ? 0 : font.width(secondaryLabel) + 8 + font.width(secondaryVal)
+        );
+        int maxW = Math.max(headerW, Math.max(rowsW, measureBonusWidth(font, bonuses, showDetails, enchantTitle, shiftHint)));
+
+        int cardW = Math.max(MIN_CARD_WIDTH, maxW + PADDING * 2);
+        int bottomH = measureBonusHeight(bonuses, showDetails, true);
+        int cardH = PADDING + 11 + 4 + (ROW_HEIGHT - 1 + BAR_HEIGHT + 4)
+                + (secondaryLabel.getString().isEmpty() ? 0 : ROW_HEIGHT + 2)
+                + bottomH + PADDING - 2;
+
+        CardLayout.CardPos pos = CardLayout.computePosition(ttX, ttY, ttW, ttH, cardW, cardH, g.guiWidth(), g.guiHeight());
+        int x = pos.x();
+        int y = pos.y();
+        int innerW = cardW - PADDING * 2;
+
+        beginCardPass(g);
+        try {
+            drawCardBackground(g, CARD_ARMOR_TEX, x, y, cardW, cardH);
+
+            int cy = y + PADDING;
+            drawIcon(g, 16, x + PADDING, cy - 1);
+            g.drawString(font, title, x + PADDING + 12, cy, COLOR_ARMOR_TITLE, true);
+            if (!headerTag.getString().isEmpty()) {
+                g.drawString(font, headerTag, x + cardW - PADDING - font.width(headerTag), cy, COLOR_TEXT_EQUIPPED, true);
+            }
+            cy += 11;
+            g.fillGradient(x + PADDING, cy, x + cardW - PADDING, cy + 1, COLOR_ARMOR_DIVIDER_L, COLOR_ARMOR_DIVIDER_R);
+            cy += 4;
+
+            drawSplitRow(g, font, primaryLabel, primaryVal, x + PADDING, cy, innerW, COLOR_TEXT_LABEL, COLOR_TEXT_MAIN);
+            cy += ROW_HEIGHT - 1;
+            double durScale = Math.max(1.0, metrics.effectiveMaxDurability());
+            drawPartialChunkyBar(g, x + PADDING, cy, innerW,
+                    CardLayout.computeBarFill(metrics.effectiveRemainingDurability(), -1.0, durScale), COLOR_BAR_ARMOR_EHP);
+            cy += BAR_HEIGHT + 4;
+
+            if (!secondaryLabel.getString().isEmpty()) {
+                drawSplitRow(g, font, secondaryLabel, secondaryVal, x + PADDING, cy, innerW, COLOR_TEXT_LABEL, COLOR_ARMOR_TITLE);
+                cy += ROW_HEIGHT;
+            }
+
+            drawBonusSection(g, font, bonuses, showDetails, true, enchantTitle, shiftHint, x, cy, cardW, innerW);
+        } finally {
+            endCardPass(g);
+        }
+    }
+
+    private static int measureBonusWidth(
+            Font font,
+            List<EnchantmentBonusExtractor.EnchantBonus> bonuses,
+            boolean showDetails,
+            Component title,
+            Component hint
+    ) {
+        if (bonuses.isEmpty()) {
+            return 0;
+        }
+        if (!showDetails) {
+            return font.width(hint);
+        }
+        int w = font.width(title);
+        for (EnchantmentBonusExtractor.EnchantBonus b : bonuses) {
+            w = Math.max(w, font.width(b.label()) + 10 + font.width(b.effect()));
+        }
+        return w;
+    }
+
+    private static int measureBonusHeight(
+            List<EnchantmentBonusExtractor.EnchantBonus> bonuses,
+            boolean showDetails,
+            boolean showTitle
+    ) {
+        if (bonuses.isEmpty()) {
+            return 0;
+        }
+        if (!showDetails) {
+            return 3 + ROW_HEIGHT - 1;
+        }
+        return 5 + (showTitle ? ROW_HEIGHT : 0) + bonuses.size() * ROW_HEIGHT;
+    }
+
+    private static void drawBonusSection(
+            GuiGraphics g,
+            Font font,
+            List<EnchantmentBonusExtractor.EnchantBonus> bonuses,
+            boolean showDetails,
+            boolean showTitle,
+            Component title,
+            Component hint,
+            int cardX,
+            int cy,
+            int cardW,
+            int innerW
+    ) {
+        if (bonuses.isEmpty()) {
+            return;
+        }
+        if (showDetails) {
+            cy += 3;
+            g.fill(cardX + PADDING, cy, cardX + cardW - PADDING, cy + 1, COLOR_GRID_LINE);
+            cy += 3;
+            if (showTitle) {
+                drawCentered(g, font, title, cardX + cardW / 2, cy, COLOR_TEXT_MUTED);
+                cy += ROW_HEIGHT;
+            }
+            for (EnchantmentBonusExtractor.EnchantBonus bonus : bonuses) {
+                drawSplitRow(g, font, bonus.label(), bonus.effect(), cardX + PADDING, cy, innerW,
+                        bonus.labelColor(), bonus.effectColor());
+                cy += ROW_HEIGHT;
+            }
+        } else {
+            cy += 3;
+            drawCentered(g, font, hint, cardX + cardW / 2, cy, COLOR_TEXT_MUTED);
+        }
+    }
+
+    private static Component equippedBadge() {
+        return Component.literal("[").append(Component.translatable("gearinsight.card.equipped")).append("]");
     }
 
     private static void beginCardPass(GuiGraphics g) {
@@ -549,10 +851,6 @@ public final class GearCardRenderer {
         g.drawString(font, right, x + width - rightW, y, rightColor, true);
     }
 
-    /**
-     * Draws a chunky 10-cell RPG bar with 1px cell dividers while filling continuously
-     * to exact pixel proportions (allowing fractional partial-cell fills).
-     */
     private static void drawPartialChunkyBar(GuiGraphics g, int x, int y, int width, CardLayout.BarFill fill, int baseColor) {
         g.fill(x, y, x + width, y + BAR_HEIGHT, COLOR_BAR_BORDER);
         g.fill(x + 1, y + 1, x + width - 1, y + BAR_HEIGHT - 1, COLOR_BAR_WELL);
@@ -652,6 +950,14 @@ public final class GearCardRenderer {
 
     private static String fmt(double value) {
         return String.format(Locale.ROOT, "%.1f", value);
+    }
+
+    private static String fmtTrim(double value) {
+        String s = String.format(Locale.ROOT, "%.2f", value);
+        if (s.indexOf('.') >= 0) {
+            s = s.replaceAll("0+$", "").replaceAll("\\.$", "");
+        }
+        return s;
     }
 
     private static String fmtIntOrOne(double value) {

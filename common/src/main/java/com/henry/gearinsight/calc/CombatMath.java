@@ -1,7 +1,7 @@
 package com.henry.gearinsight.calc;
 
 /**
- * Pure, dependency-free Minecraft 1.21.1 combat and defense math helpers.
+ * Pure, dependency-free Minecraft 1.21.1 combat, ranged, tool, and defense math helpers.
  * Used by both tooltip/card rendering and offline unit verification.
  */
 public final class CombatMath {
@@ -42,6 +42,41 @@ public final class CombatMath {
             double critDamage,
             double sustainedDps,
             double critDps
+    ) {
+    }
+
+    public record RangedStats(
+            boolean isCrossbow,
+            int powerLevel,
+            int quickChargeLevel,
+            int multishotLevel,
+            int piercingLevel,
+            int flameLevel
+    ) {
+    }
+
+    public record RangedMetrics(
+            double baseHit,
+            double avgCritHit,
+            double drawSeconds,
+            double dps,
+            int arrowCount
+    ) {
+    }
+
+    public record ToolStats(
+            double baseMiningSpeed,
+            int efficiencyLevel,
+            int maxDurability,
+            int currentDamage,
+            int unbreakingLevel
+    ) {
+    }
+
+    public record ToolMetrics(
+            double effectiveMiningSpeed,
+            double effectiveMaxDurability,
+            double effectiveRemainingDurability
     ) {
     }
 
@@ -94,6 +129,61 @@ public final class CombatMath {
         double critDps = critDamage * safeSpeed;
 
         return new WeaponMetrics(hitDamage, critDamage, sustainedDps, critDps);
+    }
+
+    /**
+     * Calculates exact 1.21.1 ranged damage, draw/charge time, arrow count, and sustained DPS
+     * for bows and crossbows.
+     */
+    public static RangedMetrics calculateRangedMetrics(RangedStats stats) {
+        if (stats.isCrossbow()) {
+            double baseHit = Math.ceil(3.15 * 2.0);
+            double avgCritHit = baseHit + (Math.floor(baseHit / 2.0) + 1.0) / 2.0;
+            int qc = Math.max(0, stats.quickChargeLevel());
+            double drawSeconds = Math.max(0.25, 1.25 - 0.25 * qc);
+            int arrowCount = stats.multishotLevel() > 0 ? 1 + 2 * stats.multishotLevel() : 1;
+            double dps = avgCritHit / drawSeconds;
+            return new RangedMetrics(baseHit, avgCritHit, drawSeconds, dps, arrowCount);
+        }
+
+        int power = Math.max(0, stats.powerLevel());
+        double baseHit = Math.ceil(3.0 * (2.0 + 0.5 * power));
+        double avgCritHit = baseHit + (Math.floor(baseHit / 2.0) + 1.0) / 2.0;
+        double drawSeconds = 1.0;
+        double dps = avgCritHit / drawSeconds;
+        return new RangedMetrics(baseHit, avgCritHit, drawSeconds, dps, 1);
+    }
+
+    /**
+     * Calculates exact 1.21.1 tool mining speed (with Efficiency) and effective durability
+     * (with Unbreaking).
+     */
+    public static ToolMetrics calculateToolMetrics(ToolStats stats) {
+        double baseSpeed = sanitize(stats.baseMiningSpeed(), 0.0);
+        int eff = Math.max(0, stats.efficiencyLevel());
+        double effectiveSpeed = baseSpeed + (eff > 0 ? (double) eff * eff + 1.0 : 0.0);
+
+        int maxDur = Math.max(0, stats.maxDurability());
+        int damage = Math.max(0, Math.min(maxDur, stats.currentDamage()));
+        int remDur = Math.max(0, maxDur - damage);
+        double mult = calculateEffectiveDurabilityMultiplier(stats.unbreakingLevel(), false);
+
+        return new ToolMetrics(effectiveSpeed, maxDur * mult, remDur * mult);
+    }
+
+    /**
+     * Returns the expected effective durability multiplier for Unbreaking in MC 1.21.1.
+     */
+    public static double calculateEffectiveDurabilityMultiplier(int unbreakingLevel, boolean isArmor) {
+        int lvl = Math.max(0, unbreakingLevel);
+        if (lvl == 0) {
+            return 1.0;
+        }
+        if (isArmor) {
+            double ignoreChance = (2.0 * lvl) / (5.0 * lvl + 5.0);
+            return 1.0 / Math.max(0.01, 1.0 - ignoreChance);
+        }
+        return lvl + 1.0;
     }
 
     /**

@@ -14,8 +14,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Extracts concrete gameplay-effect summaries for Minecraft 1.21.1 weapon and armor enchantments
- * displayed in GearInsight's Shift-expanded detail panel.
+ * Extracts concrete gameplay-effect summaries for Minecraft 1.21.1 enchantments across weapons,
+ * bows/crossbows, armor, mining tools, and utility equipment without meaningless raw level labels.
  */
 public final class EnchantmentBonusExtractor {
 
@@ -38,12 +38,13 @@ public final class EnchantmentBonusExtractor {
     private static final int COLOR_EMERALD = 0xFF5CE688;
     private static final int COLOR_BLUE = 0xFF93C5FD;
     private static final int COLOR_VIOLET = 0xFFD896FF;
+    private static final int COLOR_CURSE = 0xFFFF5C6C;
 
     private EnchantmentBonusExtractor() {
     }
 
     /**
-     * Extracts concrete combat/utility bonuses for supported weapon enchantments on {@code stack}.
+     * Extracts concrete combat, harvesting (for axes), and durability bonuses for weapons.
      *
      * @param stack Weapon item stack.
      * @return Ordered list of {@link EnchantBonus} entries.
@@ -75,13 +76,52 @@ public final class EnchantmentBonusExtractor {
         addIfPresent(list, stack, Enchantments.BREACH, "gearinsight.enchant.breach",
                 lvl -> String.valueOf(Math.min(100, lvl * 15)), COLOR_VIOLET, COLOR_VIOLET);
         addIfPresent(list, stack, Enchantments.WIND_BURST, "gearinsight.enchant.wind_burst",
-                String::valueOf, COLOR_BLUE, COLOR_BLUE);
+                EnchantmentBonusExtractor::formatWindBurst, COLOR_BLUE, COLOR_BLUE);
+        addIfPresent(list, stack, Enchantments.LOYALTY, "gearinsight.enchant.loyalty",
+                String::valueOf, COLOR_CYAN, COLOR_CYAN);
+        addIfPresent(list, stack, Enchantments.RIPTIDE, "gearinsight.enchant.riptide",
+                lvl -> formatTrimmed(1.5 + 0.75 * (lvl - 1), 2), COLOR_AQUA, COLOR_AQUA);
+        addIfPresent(list, stack, Enchantments.CHANNELING, "gearinsight.enchant.channeling",
+                lvl -> "", COLOR_GOLD, COLOR_GOLD);
+        addMiningEnchantBonuses(list, stack);
+        addDurabilityAndCurses(list, stack, false);
 
         return list;
     }
 
     /**
-     * Extracts concrete defensive/mobility bonuses for supported armor enchantments on {@code stack}.
+     * Extracts concrete ballistic and durability bonuses for bows and crossbows.
+     *
+     * @param stack Ranged weapon item stack.
+     * @return Ordered list of {@link EnchantBonus} entries.
+     */
+    public static List<EnchantBonus> extractRangedBonuses(ItemStack stack) {
+        List<EnchantBonus> list = new ArrayList<>();
+        if (stack == null || stack.isEmpty()) {
+            return list;
+        }
+
+        addIfPresent(list, stack, Enchantments.POWER, "gearinsight.enchant.power",
+                lvl -> formatDecimal(1.5 * lvl), COLOR_GOLD, COLOR_GOLD);
+        addIfPresent(list, stack, Enchantments.PUNCH, "gearinsight.enchant.knockback",
+                String::valueOf, COLOR_BLUE, COLOR_BLUE);
+        addIfPresent(list, stack, Enchantments.FLAME, "gearinsight.enchant.burn",
+                lvl -> "5", COLOR_ORANGE, COLOR_ORANGE);
+        addIfPresent(list, stack, Enchantments.INFINITY, "gearinsight.enchant.infinity",
+                lvl -> "", COLOR_CYAN, COLOR_CYAN);
+        addIfPresent(list, stack, Enchantments.QUICK_CHARGE, "gearinsight.enchant.quick_charge",
+                lvl -> formatTrimmed(0.25 * lvl, 2), COLOR_EMERALD, COLOR_EMERALD);
+        addIfPresent(list, stack, Enchantments.MULTISHOT, "gearinsight.enchant.multishot",
+                lvl -> String.valueOf(1 + 2 * lvl), COLOR_AMBER, COLOR_AMBER);
+        addIfPresent(list, stack, Enchantments.PIERCING, "gearinsight.enchant.piercing",
+                lvl -> String.valueOf(lvl + 1), COLOR_VIOLET, COLOR_VIOLET);
+        addDurabilityAndCurses(list, stack, false);
+
+        return list;
+    }
+
+    /**
+     * Extracts concrete defensive, mobility, and durability bonuses for armor pieces.
      *
      * @param stack Armor item stack.
      * @return Ordered list of {@link EnchantBonus} entries.
@@ -106,14 +146,92 @@ public final class EnchantmentBonusExtractor {
                 lvl -> String.valueOf(Math.min(100, lvl * 15)), COLOR_VIOLET, COLOR_AMBER);
         addIfPresent(list, stack, Enchantments.RESPIRATION, "gearinsight.enchant.respiration",
                 lvl -> String.valueOf(lvl * 15), COLOR_AQUA, COLOR_AQUA);
+        addIfPresent(list, stack, Enchantments.AQUA_AFFINITY, "gearinsight.enchant.aqua_affinity",
+                lvl -> String.valueOf(1 + 4 * lvl), COLOR_AQUA, COLOR_AQUA);
         addIfPresent(list, stack, Enchantments.DEPTH_STRIDER, "gearinsight.enchant.depth_strider",
-                String::valueOf, COLOR_CYAN, COLOR_CYAN);
+                lvl -> String.valueOf(Math.min(100, Math.round(lvl * 100.0 / 3.0))), COLOR_CYAN, COLOR_CYAN);
+        addIfPresent(list, stack, Enchantments.FROST_WALKER, "gearinsight.enchant.frost_walker",
+                lvl -> String.valueOf(2 + lvl), COLOR_BLUE, COLOR_BLUE);
         addIfPresent(list, stack, Enchantments.SOUL_SPEED, "gearinsight.enchant.soul_speed",
-                String::valueOf, COLOR_BLUE, COLOR_BLUE);
+                lvl -> formatDecimal((0.0405 + 0.0105 * (lvl - 1)) / 0.10 * 100.0), COLOR_BLUE, COLOR_BLUE);
         addIfPresent(list, stack, Enchantments.SWIFT_SNEAK, "gearinsight.enchant.swift_sneak",
                 lvl -> String.valueOf(Math.min(100, 30 + lvl * 15)), COLOR_EMERALD, COLOR_EMERALD);
+        addDurabilityAndCurses(list, stack, true);
 
         return list;
+    }
+
+    /**
+     * Extracts concrete harvesting, combat (e.g. Knockback/Fire on shovels if custom), and durability
+     * bonuses for mining tools.
+     *
+     * @param stack Tool item stack.
+     * @return Ordered list of {@link EnchantBonus} entries.
+     */
+    public static List<EnchantBonus> extractToolBonuses(ItemStack stack) {
+        List<EnchantBonus> list = new ArrayList<>();
+        if (stack == null || stack.isEmpty()) {
+            return list;
+        }
+
+        addMiningEnchantBonuses(list, stack);
+        addIfPresent(list, stack, Enchantments.SHARPNESS, "gearinsight.enchant.dmg",
+                lvl -> formatDecimal(0.5 * lvl + 0.5), COLOR_GOLD, COLOR_GOLD);
+        addDurabilityAndCurses(list, stack, false);
+
+        return list;
+    }
+
+    /**
+     * Extracts concrete utility bonuses for elytra, shields, and fishing rods.
+     *
+     * @param stack Utility gear item stack.
+     * @return Ordered list of {@link EnchantBonus} entries.
+     */
+    public static List<EnchantBonus> extractUtilityBonuses(ItemStack stack) {
+        List<EnchantBonus> list = new ArrayList<>();
+        if (stack == null || stack.isEmpty()) {
+            return list;
+        }
+
+        addIfPresent(list, stack, Enchantments.LURE, "gearinsight.enchant.lure",
+                lvl -> String.valueOf(lvl * 5), COLOR_CYAN, COLOR_CYAN);
+        addIfPresent(list, stack, Enchantments.LUCK_OF_THE_SEA, "gearinsight.enchant.luck_sea",
+                String::valueOf, COLOR_EMERALD, COLOR_EMERALD);
+        addDurabilityAndCurses(list, stack, false);
+
+        return list;
+    }
+
+    private static void addMiningEnchantBonuses(List<EnchantBonus> list, ItemStack stack) {
+        addIfPresent(list, stack, Enchantments.EFFICIENCY, "gearinsight.enchant.efficiency",
+                lvl -> String.valueOf(lvl * lvl + 1), COLOR_CYAN, COLOR_CYAN);
+        addIfPresent(list, stack, Enchantments.FORTUNE, "gearinsight.enchant.fortune",
+                lvl -> String.format(Locale.ROOT, "%.2f", (2.0 / (lvl + 2.0)) + (lvl / (lvl + 2.0)) * ((lvl + 3.0) / 2.0)),
+                COLOR_EMERALD, COLOR_EMERALD);
+        addIfPresent(list, stack, Enchantments.SILK_TOUCH, "gearinsight.enchant.silk_touch",
+                lvl -> "", COLOR_AQUA, COLOR_AQUA);
+    }
+
+    private static void addDurabilityAndCurses(List<EnchantBonus> list, ItemStack stack, boolean isArmor) {
+        addIfPresent(list, stack, Enchantments.UNBREAKING, "gearinsight.enchant.unbreaking",
+                lvl -> formatTrimmed(CombatMath.calculateEffectiveDurabilityMultiplier(lvl, isArmor), 2),
+                COLOR_BLUE, COLOR_BLUE);
+        addIfPresent(list, stack, Enchantments.MENDING, "gearinsight.enchant.mending",
+                lvl -> "2", COLOR_EMERALD, COLOR_EMERALD);
+        addIfPresent(list, stack, Enchantments.BINDING_CURSE, "gearinsight.enchant.binding",
+                lvl -> "", COLOR_CURSE, COLOR_CURSE);
+        addIfPresent(list, stack, Enchantments.VANISHING_CURSE, "gearinsight.enchant.vanishing",
+                lvl -> "", COLOR_CURSE, COLOR_CURSE);
+    }
+
+    private static String formatWindBurst(int lvl) {
+        return switch (lvl) {
+            case 1 -> "1.2";
+            case 2 -> "1.75";
+            case 3 -> "2.2";
+            default -> formatTrimmed(1.5 + 0.35 * (lvl - 1), 2);
+        };
     }
 
     @FunctionalInterface
@@ -138,7 +256,10 @@ public final class EnchantmentBonusExtractor {
             if (entry.getKey().is(key) && entry.getIntValue() > 0) {
                 int level = entry.getIntValue();
                 Component label = Component.literal(Enchantment.getFullname(entry.getKey(), level).getString());
-                Component effect = Component.translatable(effectKey, formatter.format(level));
+                String arg = formatter.format(level);
+                Component effect = arg.isEmpty()
+                        ? Component.translatable(effectKey)
+                        : Component.translatable(effectKey, arg);
                 out.add(new EnchantBonus(label, effect, labelColor, effectColor));
                 return;
             }
@@ -147,5 +268,13 @@ public final class EnchantmentBonusExtractor {
 
     private static String formatDecimal(double value) {
         return String.format(Locale.ROOT, "%.1f", value);
+    }
+
+    private static String formatTrimmed(double value, int maxDecimals) {
+        String formatted = String.format(Locale.ROOT, "%." + maxDecimals + "f", value);
+        if (formatted.indexOf('.') >= 0) {
+            formatted = formatted.replaceAll("0+$", "").replaceAll("\\.$", "");
+        }
+        return formatted;
     }
 }
