@@ -4,16 +4,16 @@
 
 ---
 
-## [开发中 / Phase 3 规划]
-
-### 计划中
-* **Phase 3 — 交互优化、模组兼容与发布**
-  * 悬停装备时按快捷键切换目标生物类型（通用 / 亡灵 / 节肢）。
-  * 验证热门模组整合包武器/护甲兼容性，准备 Modrinth 与 CurseForge 发布素材。
-
----
-
 ## [0.1.0] - 2026-11-26
+
+### Phase 3：轻量快捷键交互与发布元数据收尾
+
+* **新增双端可自定义快捷键（零额外依赖）**：[GearInsightKeys.java](common/src/main/java/com/henry/gearinsight/client/GearInsightKeys.java) / [GearInsightState.java](common/src/main/java/com/henry/gearinsight/client/GearInsightState.java)
+  * 默认 **`G` 键**：在背包/容器界面悬停武器时即时循环切换计算目标（`通用` → `对亡灵` → `对节肢` → `对水生`），同步重算对比主手与 10 格 DPS 条，非通用目标下在标题栏右上角显示青色目标徽标。
+  * 默认 **`H` 键**：随时一键隐藏或恢复侧边对比卡片。
+  * 仅在未聚焦输入框（如创造搜索框、铁砧重命名框）时触发，绝不劫持正常打字输入。
+* **新增 `AQUATIC`（穿刺 Impaling）目标计算**：补全三叉戟穿刺附魔对水生生物的实时 DPS 对比。
+* **补全发布元信息**：在 `fabric.mod.json` 与 `neoforge.mods.toml` 中接入 GitHub 主页、源码与 Issues 链接。
 
 ### Phase 2：RPG 像素风可视化对比卡片 UI
 

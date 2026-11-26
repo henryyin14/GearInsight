@@ -52,6 +52,10 @@
   "gearinsight.target.general": "目标：通用生物",
   "gearinsight.target.undead": "目标：亡灵生物",
   "gearinsight.target.arthropod": "目标：节肢生物",
+  "gearinsight.target.aquatic": "目标：水生生物",
+  "gearinsight.target.badge.undead": "[对亡灵]",
+  "gearinsight.target.badge.arthropod": "[对节肢]",
+  "gearinsight.target.badge.aquatic": "[对水生]",
   "key.categories.gearinsight": "GearInsight 装备洞察",
   "key.gearinsight.toggle_target": "切换目标生物类型",
   "key.gearinsight.toggle_card": "开关对比面板"

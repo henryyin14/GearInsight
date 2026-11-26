@@ -17,6 +17,7 @@ Stop guessing whether a **Smite V Axe** beats a **Sharpness V Sword**, or how mu
 ### Weapon Combat Insight
 Hover over any sword, axe, trident, mace, or modded melee weapon to immediately see:
 * **Side-by-Side Normal vs Crit Columns**: Hit Damage, corresponding DPS, and clean numeric deltas (`▲ +6.4` / `▼ -1.4`) against your equipped main-hand weapon
+* **Live Target Switching (`G`) & Quick Toggle (`H`)**: press `G` (customizable in Controls) while hovering weapons to cycle **General / Undead / Arthropod / Aquatic** targets on the fly (including **Smite**, **Bane of Arthropods**, and **Impaling**), or press `H` anytime to hide/show the card
 * **Hold `[Shift]` Enchantment Breakdown**: see concrete numeric effects for **Sharpness**, **Smite**, **Bane of Arthropods**, **Impaling**, **Fire Aspect**, **Sweeping Edge**, **Knockback**, **Looting**, **Density**, **Breach**, and **Wind Burst**
 
 ### Armor Defense & Effective Health (EHP)
@@ -42,12 +43,11 @@ Hover over any helmet, chestplate, leggings, or boots to see the **true net impa
 
 ---
 
-## Upcoming Roadmap
+## Controls
 
-* **Target Cycling Hotkey**: press a key while hovering a weapon to switch the primary comparison target between General, Undead, and Arthropod
-* **Modpack Polish**: extended verification across popular 1.21.1 weapon and armor modpacks
-
----
+* **Hold `Shift`**: expand enchantment bonuses & 4-piece armor set summary
+* **`G`** *(rebindable)*: cycle weapon comparison target (`General` / `Undead` / `Arthropod` / `Aquatic`)
+* **`H`** *(rebindable)*: toggle the GearInsight comparison card on/off
 
 ## License
 

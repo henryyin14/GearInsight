@@ -5,6 +5,7 @@ import com.henry.gearinsight.calc.CombatMath;
 import com.henry.gearinsight.calc.EnchantmentBonusExtractor;
 import com.henry.gearinsight.calc.GearComparison;
 import com.henry.gearinsight.calc.GearExtractor;
+import com.henry.gearinsight.client.GearInsightState;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -59,6 +60,7 @@ public final class GearCardRenderer {
     private static final int COLOR_TEXT_LABEL = 0xFFB0BAC9;
     private static final int COLOR_TEXT_MUTED = 0xFF7B8798;
     private static final int COLOR_TEXT_EQUIPPED = 0xFF5CE688;
+    private static final int COLOR_TEXT_TARGET = 0xFF5CEEE6;
     private static final int COLOR_DELTA_POS = 0xFF4CE88A;
     private static final int COLOR_DELTA_NEG = 0xFFFF5C6C;
     private static final int COLOR_DELTA_EQ = 0xFF8B95A5;
@@ -97,7 +99,8 @@ public final class GearCardRenderer {
             int tooltipW,
             int tooltipH
     ) {
-        if (guiGraphics == null || font == null || stack == null || stack.isEmpty() || player == null) {
+        if (guiGraphics == null || font == null || stack == null || stack.isEmpty() || player == null
+                || !GearInsightState.isCardEnabled()) {
             return;
         }
 
@@ -109,7 +112,7 @@ public final class GearCardRenderer {
                         guiGraphics,
                         font,
                         stack,
-                        GearComparison.compareWeapon(stack, player),
+                        GearComparison.compareWeapon(stack, player, GearInsightState.getActiveTarget()),
                         showDetails,
                         tooltipX,
                         tooltipY,
@@ -159,19 +162,30 @@ public final class GearCardRenderer {
             int ttW,
             int ttH
     ) {
-        CombatMath.WeaponMetrics gen = cmp.generalMetrics();
+        CombatMath.WeaponMetrics active = cmp.activeMetrics();
         Component title = Component.translatable("gearinsight.card.title.weapon");
-        Component headerTag = cmp.isEquipped()
-                ? Component.literal("[").append(Component.translatable("gearinsight.card.equipped")).append("]")
-                : (cmp.dpsDelta() != null ? Component.translatable("gearinsight.card.vs_mainhand") : Component.empty());
-        int headerTagColor = cmp.isEquipped() ? COLOR_TEXT_EQUIPPED : COLOR_TEXT_MUTED;
+        Component headerTag;
+        int headerTagColor;
+        if (cmp.activeTarget() != CombatMath.TargetType.GENERAL) {
+            headerTag = targetBadge(cmp.activeTarget());
+            headerTagColor = COLOR_TEXT_TARGET;
+        } else if (cmp.isEquipped()) {
+            headerTag = Component.literal("[").append(Component.translatable("gearinsight.card.equipped")).append("]");
+            headerTagColor = COLOR_TEXT_EQUIPPED;
+        } else if (cmp.dpsDelta() != null) {
+            headerTag = Component.translatable("gearinsight.card.vs_mainhand");
+            headerTagColor = COLOR_TEXT_MUTED;
+        } else {
+            headerTag = Component.empty();
+            headerTagColor = COLOR_TEXT_MUTED;
+        }
 
         Component normalHdr = Component.translatable("gearinsight.col.normal");
         Component critHdr = Component.translatable("gearinsight.col.crit");
-        Component normalHit = Component.translatable("gearinsight.unit.hit_val", fmt(gen.hitDamage()));
-        Component critHit = Component.translatable("gearinsight.unit.hit_val", fmt(gen.critDamage()));
-        Component normalDps = Component.literal(fmt(gen.sustainedDps()) + " DPS");
-        Component critDps = Component.literal(fmt(gen.critDps()) + " DPS");
+        Component normalHit = Component.translatable("gearinsight.unit.hit_val", fmt(active.hitDamage()));
+        Component critHit = Component.translatable("gearinsight.unit.hit_val", fmt(active.critDamage()));
+        Component normalDps = Component.literal(fmt(active.sustainedDps()) + " DPS");
+        Component critDps = Component.literal(fmt(active.critDps()) + " DPS");
 
         boolean hasDeltas = cmp.dpsDelta() != null && cmp.critDpsDelta() != null;
         Component normalDelta = hasDeltas ? numericDeltaComp(cmp.dpsDelta(), false) : Component.empty();
@@ -231,7 +245,8 @@ public final class GearCardRenderer {
             drawIcon(g, 0, x + PADDING, cy - 1);
             g.drawString(font, title, x + PADDING + 12, cy, COLOR_WEAPON_TITLE, true);
             if (!headerTag.getString().isEmpty()) {
-                g.drawString(font, headerTag, x + cardW - PADDING - font.width(headerTag), cy, headerTagColor, cmp.isEquipped());
+                g.drawString(font, headerTag, x + cardW - PADDING - font.width(headerTag), cy, headerTagColor,
+                        cmp.isEquipped() || cmp.activeTarget() != CombatMath.TargetType.GENERAL);
             }
             cy += 11;
             g.fillGradient(x + PADDING, cy, x + cardW - PADDING, cy + 1, COLOR_WEAPON_DIVIDER_L, COLOR_WEAPON_DIVIDER_R);
@@ -263,8 +278,8 @@ public final class GearCardRenderer {
             cy += 3;
 
             double eqDps = cmp.equippedMetrics() != null ? cmp.equippedMetrics().sustainedDps() : -1.0;
-            double dpsScale = CardLayout.computeBarScale(gen.sustainedDps(), eqDps, 24.0);
-            CardLayout.BarFill dpsFill = CardLayout.computeBarFill(gen.sustainedDps(), eqDps, dpsScale);
+            double dpsScale = CardLayout.computeBarScale(active.sustainedDps(), eqDps, 24.0);
+            CardLayout.BarFill dpsFill = CardLayout.computeBarFill(active.sustainedDps(), eqDps, dpsScale);
             drawPartialChunkyBar(g, x + PADDING, cy, innerW, dpsFill, COLOR_BAR_WEAPON_BASE);
             cy += BAR_HEIGHT;
 
@@ -624,6 +639,15 @@ public final class GearCardRenderer {
         String unit = percentUnit ? "%" : "";
 
         return Component.literal(prefix + fmt(diff) + unit).withStyle(s -> s.withColor(color));
+    }
+
+    private static Component targetBadge(CombatMath.TargetType target) {
+        return switch (target) {
+            case UNDEAD -> Component.translatable("gearinsight.target.badge.undead");
+            case ARTHROPOD -> Component.translatable("gearinsight.target.badge.arthropod");
+            case AQUATIC -> Component.translatable("gearinsight.target.badge.aquatic");
+            case GENERAL -> Component.empty();
+        };
     }
 
     private static String fmt(double value) {

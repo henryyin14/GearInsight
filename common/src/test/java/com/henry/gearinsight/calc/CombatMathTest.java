@@ -61,6 +61,19 @@ class CombatMathTest {
     }
 
     @Test
+    void impalingFiveGeneralVsAquatic() {
+        CombatMath.WeaponStats trident = new CombatMath.WeaponStats(9.0, 1.1, 0, 0, 0, 0, 5);
+
+        CombatMath.WeaponMetrics general = CombatMath.calculateWeaponMetrics(trident, CombatMath.TargetType.GENERAL);
+        assertEquals(9.0, general.hitDamage(), TOLERANCE);
+
+        CombatMath.WeaponMetrics aquatic = CombatMath.calculateWeaponMetrics(trident, CombatMath.TargetType.AQUATIC);
+        assertEquals(21.5, aquatic.hitDamage(), TOLERANCE);
+        assertEquals(26.0, aquatic.critDamage(), TOLERANCE);
+        assertEquals(23.65, aquatic.sustainedDps(), TOLERANCE);
+    }
+
+    @Test
     void fullDiamondArmorUnenchantedMetrics() {
         CombatMath.ArmorStats stats = new CombatMath.ArmorStats(20.0, 8.0, 0, 0);
         CombatMath.ArmorMetrics metrics = CombatMath.calculateArmorMetrics(stats, 10.0, 20.0);

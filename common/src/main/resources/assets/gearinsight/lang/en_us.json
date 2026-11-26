@@ -52,6 +52,10 @@
   "gearinsight.target.general": "Target: General",
   "gearinsight.target.undead": "Target: Undead",
   "gearinsight.target.arthropod": "Target: Arthropod",
+  "gearinsight.target.aquatic": "Target: Aquatic",
+  "gearinsight.target.badge.undead": "[vs Undead]",
+  "gearinsight.target.badge.arthropod": "[vs Arthropod]",
+  "gearinsight.target.badge.aquatic": "[vs Aquatic]",
   "key.categories.gearinsight": "GearInsight",
   "key.gearinsight.toggle_target": "Cycle Target Type",
   "key.gearinsight.toggle_card": "Toggle Comparison Card"

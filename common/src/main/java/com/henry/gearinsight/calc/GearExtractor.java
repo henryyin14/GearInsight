@@ -273,8 +273,9 @@ public final class GearExtractor {
         int smite = getEnchantmentLevel(stack, Enchantments.SMITE);
         int bane = getEnchantmentLevel(stack, Enchantments.BANE_OF_ARTHROPODS);
         int fireAspect = getEnchantmentLevel(stack, Enchantments.FIRE_ASPECT);
+        int impaling = getEnchantmentLevel(stack, Enchantments.IMPALING);
 
-        return new CombatMath.WeaponStats(effectiveDamage, effectiveSpeed, sharpness, smite, bane, fireAspect);
+        return new CombatMath.WeaponStats(effectiveDamage, effectiveSpeed, sharpness, smite, bane, fireAspect, impaling);
     }
 
     /**
@@ -298,7 +299,8 @@ public final class GearExtractor {
 
         return getEnchantmentLevel(stack, Enchantments.SHARPNESS) > 0
                 || getEnchantmentLevel(stack, Enchantments.SMITE) > 0
-                || getEnchantmentLevel(stack, Enchantments.BANE_OF_ARTHROPODS) > 0;
+                || getEnchantmentLevel(stack, Enchantments.BANE_OF_ARTHROPODS) > 0
+                || getEnchantmentLevel(stack, Enchantments.IMPALING) > 0;
     }
 
     private static double safeBaseAttribute(Player player, Holder<Attribute> attr, double fallback) {

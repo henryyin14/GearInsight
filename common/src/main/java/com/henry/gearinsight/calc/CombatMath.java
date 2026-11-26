@@ -12,7 +12,8 @@ public final class CombatMath {
     public enum TargetType {
         GENERAL,
         UNDEAD,
-        ARTHROPOD
+        ARTHROPOD,
+        AQUATIC
     }
 
     public record WeaponStats(
@@ -21,8 +22,19 @@ public final class CombatMath {
             int sharpnessLevel,
             int smiteLevel,
             int baneLevel,
-            int fireAspectLevel
+            int fireAspectLevel,
+            int impalingLevel
     ) {
+        public WeaponStats(
+                double baseDamage,
+                double attackSpeed,
+                int sharpnessLevel,
+                int smiteLevel,
+                int baneLevel,
+                int fireAspectLevel
+        ) {
+            this(baseDamage, attackSpeed, sharpnessLevel, smiteLevel, baneLevel, fireAspectLevel, 0);
+        }
     }
 
     public record WeaponMetrics(
@@ -65,9 +77,11 @@ public final class CombatMath {
                 ? 0.5 * stats.sharpnessLevel() + 0.5
                 : 0.0;
 
-        double targetBonus = switch (target) {
+        TargetType effectiveTarget = target != null ? target : TargetType.GENERAL;
+        double targetBonus = switch (effectiveTarget) {
             case UNDEAD -> 2.5 * Math.max(0, stats.smiteLevel());
             case ARTHROPOD -> 2.5 * Math.max(0, stats.baneLevel());
+            case AQUATIC -> 2.5 * Math.max(0, stats.impalingLevel());
             case GENERAL -> 0.0;
         };
 

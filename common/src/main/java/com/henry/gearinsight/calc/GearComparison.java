@@ -10,13 +10,15 @@ import net.minecraft.world.item.ItemStack;
 public final class GearComparison {
 
     /**
-     * Evaluated weapon metrics and optional comparison deltas against the player's main-hand weapon.
+     * Evaluated weapon metrics and optional comparison deltas against the player's main-hand weapon
+     * for the selected {@link CombatMath.TargetType}.
      *
      * @param candidateStats   Extracted stats for the hovered weapon.
-     * @param generalMetrics   Metrics against general targets.
+     * @param activeTarget     Target type used for {@code activeMetrics} and deltas.
+     * @param activeMetrics    Metrics against {@code activeTarget}.
      * @param undeadMetrics    Non-null when the weapon has Smite.
      * @param arthropodMetrics Non-null when the weapon has Bane of Arthropods.
-     * @param equippedMetrics  Main-hand weapon metrics when comparing against a different weapon, or {@code null}.
+     * @param equippedMetrics  Main-hand weapon metrics against {@code activeTarget}, or {@code null}.
      * @param isEquipped       Whether the hovered stack is currently in the main hand.
      * @param dpsDelta         Sustained DPS delta vs equipped weapon, or {@code null}.
      * @param critDpsDelta     Crit DPS delta vs equipped weapon, or {@code null}.
@@ -24,7 +26,8 @@ public final class GearComparison {
      */
     public record WeaponComparison(
             CombatMath.WeaponStats candidateStats,
-            CombatMath.WeaponMetrics generalMetrics,
+            CombatMath.TargetType activeTarget,
+            CombatMath.WeaponMetrics activeMetrics,
             CombatMath.WeaponMetrics undeadMetrics,
             CombatMath.WeaponMetrics arthropodMetrics,
             CombatMath.WeaponMetrics equippedMetrics,
@@ -64,15 +67,30 @@ public final class GearComparison {
     }
 
     /**
-     * Builds a {@link WeaponComparison} for {@code stack} relative to {@code player}'s main-hand item.
+     * Builds a {@link WeaponComparison} for {@code stack} relative to {@code player}'s main-hand item
+     * against {@link CombatMath.TargetType#GENERAL}.
      *
      * @param stack  Candidate weapon stack.
      * @param player Player context.
      * @return Computed weapon comparison.
      */
     public static WeaponComparison compareWeapon(ItemStack stack, Player player) {
+        return compareWeapon(stack, player, CombatMath.TargetType.GENERAL);
+    }
+
+    /**
+     * Builds a {@link WeaponComparison} for {@code stack} relative to {@code player}'s main-hand item
+     * evaluated against {@code target}.
+     *
+     * @param stack  Candidate weapon stack.
+     * @param player Player context.
+     * @param target Target type to evaluate both candidate and equipped weapons against.
+     * @return Computed weapon comparison.
+     */
+    public static WeaponComparison compareWeapon(ItemStack stack, Player player, CombatMath.TargetType target) {
+        CombatMath.TargetType effectiveTarget = target != null ? target : CombatMath.TargetType.GENERAL;
         CombatMath.WeaponStats candidateStats = GearExtractor.extractWeaponStats(stack, player);
-        CombatMath.WeaponMetrics general = CombatMath.calculateWeaponMetrics(candidateStats, CombatMath.TargetType.GENERAL);
+        CombatMath.WeaponMetrics activeMetrics = CombatMath.calculateWeaponMetrics(candidateStats, effectiveTarget);
         CombatMath.WeaponMetrics undead = candidateStats.smiteLevel() > 0
                 ? CombatMath.calculateWeaponMetrics(candidateStats, CombatMath.TargetType.UNDEAD)
                 : null;
@@ -90,15 +108,16 @@ public final class GearComparison {
 
         if (!isEquipped && GearExtractor.isWeapon(equipped, player)) {
             CombatMath.WeaponStats equippedStats = GearExtractor.extractWeaponStats(equipped, player);
-            equippedMetrics = CombatMath.calculateWeaponMetrics(equippedStats, CombatMath.TargetType.GENERAL);
-            dpsDelta = CombatMath.calculateDelta(general.sustainedDps(), equippedMetrics.sustainedDps());
-            critDpsDelta = CombatMath.calculateDelta(general.critDps(), equippedMetrics.critDps());
-            hitDelta = CombatMath.calculateDelta(general.hitDamage(), equippedMetrics.hitDamage());
+            equippedMetrics = CombatMath.calculateWeaponMetrics(equippedStats, effectiveTarget);
+            dpsDelta = CombatMath.calculateDelta(activeMetrics.sustainedDps(), equippedMetrics.sustainedDps());
+            critDpsDelta = CombatMath.calculateDelta(activeMetrics.critDps(), equippedMetrics.critDps());
+            hitDelta = CombatMath.calculateDelta(activeMetrics.hitDamage(), equippedMetrics.hitDamage());
         }
 
         return new WeaponComparison(
                 candidateStats,
-                general,
+                effectiveTarget,
+                activeMetrics,
                 undead,
                 arthropod,
                 equippedMetrics,

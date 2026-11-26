@@ -66,7 +66,7 @@ public final class GearTooltipHandler {
         }
         lines.add(header);
 
-        CombatMath.WeaponMetrics general = comparison.generalMetrics();
+        CombatMath.WeaponMetrics general = comparison.activeMetrics();
         MutableComponent dpsLine = Component.literal("  ")
                 .append(Component.translatable("gearinsight.metric.dps").withStyle(ChatFormatting.GRAY))
                 .append(Component.literal(": ").withStyle(ChatFormatting.GRAY))

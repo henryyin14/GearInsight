@@ -7,6 +7,11 @@
     "authors": [
         "${mod_author}"
     ],
+    "contact": {
+        "homepage": "https://github.com/henryyin14/GearInsight",
+        "sources": "https://github.com/henryyin14/GearInsight",
+        "issues": "https://github.com/henryyin14/GearInsight/issues"
+    },
     "license": "${license}",
     "icon": "${mod_id}.png",
     "environment": "client",
