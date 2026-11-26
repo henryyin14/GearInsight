@@ -1,0 +1,18 @@
+{
+  "modmenu.descriptionTranslation.gearinsight": "纯客户端 RPG 装备洞察面板：实时计算武器真实 DPS、等效生命值（EHP）与综合减伤对比。",
+  "gearinsight.card.title.weapon": "武器实战解析",
+  "gearinsight.card.title.armor": "护甲防御解析",
+  "gearinsight.card.equipped": "当前已装备",
+  "gearinsight.metric.dps": "持续秒伤 (DPS)",
+  "gearinsight.metric.crit_dps": "暴击秒伤",
+  "gearinsight.metric.hit_damage": "单次普攻伤害",
+  "gearinsight.metric.crit_damage": "单次暴击伤害",
+  "gearinsight.metric.reduction": "综合减伤率",
+  "gearinsight.metric.ehp": "等效生命值 (EHP)",
+  "gearinsight.target.general": "目标：通用生物",
+  "gearinsight.target.undead": "目标：亡灵生物",
+  "gearinsight.target.arthropod": "目标：节肢生物",
+  "key.categories.gearinsight": "GearInsight 装备洞察",
+  "key.gearinsight.toggle_target": "切换目标生物类型",
+  "key.gearinsight.toggle_card": "开关对比面板"
+}

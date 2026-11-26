@@ -1,0 +1,18 @@
+{
+  "modmenu.descriptionTranslation.gearinsight": "Pure client-side RPG gear insight card: real weapon DPS, Effective Health (EHP), and armor reduction comparison.",
+  "gearinsight.card.title.weapon": "Weapon Insight",
+  "gearinsight.card.title.armor": "Armor Insight",
+  "gearinsight.card.equipped": "Equipped",
+  "gearinsight.metric.dps": "Sustained DPS",
+  "gearinsight.metric.crit_dps": "Crit DPS",
+  "gearinsight.metric.hit_damage": "Hit Damage",
+  "gearinsight.metric.crit_damage": "Crit Damage",
+  "gearinsight.metric.reduction": "Damage Reduction",
+  "gearinsight.metric.ehp": "Effective HP (EHP)",
+  "gearinsight.target.general": "Target: General",
+  "gearinsight.target.undead": "Target: Undead",
+  "gearinsight.target.arthropod": "Target: Arthropod",
+  "key.categories.gearinsight": "GearInsight",
+  "key.gearinsight.toggle_target": "Cycle Target Type",
+  "key.gearinsight.toggle_card": "Toggle Comparison Card"
+}
