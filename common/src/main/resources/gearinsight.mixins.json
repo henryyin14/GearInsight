@@ -5,7 +5,10 @@
   "refmap": "${mod_id}.refmap.json",
   "compatibilityLevel": "JAVA_21",
   "mixins": [],
-  "client": [],
+  "client": [
+    "AbstractContainerScreenMixin",
+    "GuiGraphicsMixin"
+  ],
   "server": [],
   "injectors": {
     "defaultRequire": 1

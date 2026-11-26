@@ -4,12 +4,9 @@
 
 ---
 
-## [开发中 / Phase 2–3 规划]
+## [开发中 / Phase 3 规划]
 
 ### 计划中
-* **Phase 2 — RPG 像素风可视化对比卡片 UI**
-  * 将 `GearCardRenderer` 实现为悬浮在原版 Tooltip 旁边的独立像素风侧边卡片。
-  * 绘制 9-slice 边框、16×16 武器/护甲图标、属性进度条与红绿差值箭头。
 * **Phase 3 — 交互优化、模组兼容与发布**
   * 悬停装备时按快捷键切换目标生物类型（通用 / 亡灵 / 节肢）。
   * 验证热门模组整合包武器/护甲兼容性，准备 Modrinth 与 CurseForge 发布素材。
@@ -17,6 +14,18 @@
 ---
 
 ## [0.1.0] - 2026-11-26
+
+### Phase 2：RPG 像素风可视化对比卡片 UI
+
+* **新增自定义像素风贴图（`assets/gearinsight/textures/gui/`）**
+  * `card_weapon.png`（24×24，9-slice 鎏金斜角 RPG 边框 + 深石板底色）。
+  * `card_armor.png`（24×24，9-slice 亮青金边框 + 金色角钉）。
+  * `icons.png`（48×16，包含 16×16 像素剑、盾牌、红心图标）。
+* **新增独立侧边对比卡片渲染（`GearCardRenderer` / `CardLayout` / `GearCardContext`）**
+  * 通过共享 Mixin（`AbstractContainerScreenMixin` + `GuiGraphicsMixin`）在 Fabric 与 NeoForge 两端统一拦截物品 Tooltip 渲染，在原版提示框旁侧弹出独立卡片，支持屏幕边缘自动左右翻转与上下防越界钳位。
+  * 绘制多彩分段式 RPG 对比进度条（金/青底色 + 翠绿升级增益段 + 绯红降级损失段）与紧致清晰的数值行，不破坏原版 Tooltip 排版且避免重复文字。
+* **新增布局与进度条单元测试（`CardLayoutTest`）**
+  * 覆盖左右自动翻转、上下屏幕边界钳位及分段进度条计算。
 
 ### Phase 1：装备实战数值提取与 Tooltip 实时对比（`120010d`）
 

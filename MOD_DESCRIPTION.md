@@ -3,11 +3,16 @@
 **See what your gear is *actually* worth.**  
 **Minecraft 1.21.1 • Fabric & NeoForge • 100% Client-Side • Safe on Vanilla & SMP Servers**
 
-Stop guessing whether a **Smite V Axe** beats a **Sharpness V Sword**, or how much survivability a piece of **Protection IV Netherite** really adds. **GearInsight** calculates true Minecraft 1.21.1 combat and defense numbers directly in your item tooltips and compares them live against what you currently have equipped.
+Stop guessing whether a **Smite V Axe** beats a **Sharpness V Sword**, or how much survivability a piece of **Protection IV Netherite** really adds. **GearInsight** renders a crisp, vibrant **RPG pixel-art comparison side card** right beside your item tooltips—calculating true Minecraft 1.21.1 combat and defense numbers live against what you currently have equipped without cluttering vanilla text.
 
 ---
 
 ## Features
+
+### Visual RPG Side-Card UI
+* **Side-by-Side Without Clutter**: floats cleanly next to the vanilla tooltip and automatically flips to the opposite side near screen edges
+* **Vibrant Pixel-Art Frames & Icons**: beveled gold weapon frame and cyan-gold armor frame with custom pixel sword, shield, and heart icons
+* **Segmented Comparison Bars**: 10-segment RPG bars highlight exact stat gains in emerald green and downgrades in crimson red alongside `▲ / ▼` deltas
 
 ### Weapon Combat Insight
 Hover over any sword, axe, or modded melee weapon to immediately see:
@@ -42,8 +47,8 @@ Hover over any helmet, chestplate, leggings, or boots to see the **true net impa
 
 ## Upcoming Roadmap
 
-* **Custom RPG Side-Card UI**: a dedicated pixel-art comparison card beside the tooltip with stat icons, segmented bars, and delta arrows
 * **Target Cycling Hotkey**: press a key while hovering a weapon to switch the primary comparison target between General, Undead, and Arthropod
+* **Modpack Polish**: extended verification across popular 1.21.1 weapon and armor modpacks
 
 ---
 

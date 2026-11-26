@@ -5,8 +5,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Immutable comparison models consumed by both Phase 1 tooltip lines
- * and Phase 2's custom RPG comparison side card.
+ * Immutable comparison models consumed by both tooltip rendering and the custom RPG comparison side card.
  */
 public final class GearComparison {
 
@@ -17,6 +16,7 @@ public final class GearComparison {
      * @param generalMetrics   Metrics against general targets.
      * @param undeadMetrics    Non-null when the weapon has Smite.
      * @param arthropodMetrics Non-null when the weapon has Bane of Arthropods.
+     * @param equippedMetrics  Main-hand weapon metrics when comparing against a different weapon, or {@code null}.
      * @param isEquipped       Whether the hovered stack is currently in the main hand.
      * @param dpsDelta         Sustained DPS delta vs equipped weapon, or {@code null}.
      * @param critDpsDelta     Crit DPS delta vs equipped weapon, or {@code null}.
@@ -27,6 +27,7 @@ public final class GearComparison {
             CombatMath.WeaponMetrics generalMetrics,
             CombatMath.WeaponMetrics undeadMetrics,
             CombatMath.WeaponMetrics arthropodMetrics,
+            CombatMath.WeaponMetrics equippedMetrics,
             boolean isEquipped,
             CombatMath.Delta dpsDelta,
             CombatMath.Delta critDpsDelta,
@@ -38,18 +39,20 @@ public final class GearComparison {
      * Evaluated full-set armor metrics (with candidate piece virtually swapped into its slot)
      * and comparison deltas against the player's current armor set.
      *
-     * @param slot                      Target armor slot for the candidate piece.
-     * @param candidateSetStats         Combined 4-piece armor stats with candidate equipped.
-     * @param candidateSetMetrics       Resulting damage reduction and EHP with candidate equipped.
-     * @param pieceSpecializedProtLevel Situational protection level on the candidate piece.
-     * @param isEquipped                Whether the hovered stack is currently equipped in {@code slot}.
+     * @param slot                       Target armor slot for the candidate piece.
+     * @param candidateSetStats          Combined 4-piece armor stats with candidate equipped.
+     * @param candidateSetMetrics        Resulting damage reduction and EHP with candidate equipped.
+     * @param equippedSetMetrics         Current equipped 4-piece metrics when comparing, or {@code null}.
+     * @param pieceSpecializedProtLevel  Situational protection level on the candidate piece.
+     * @param isEquipped                 Whether the hovered stack is currently equipped in {@code slot}.
      * @param reductionPercentPointDelta Change in total damage reduction in percentage points, or {@code null}.
-     * @param ehpDelta                  Change in Effective Health (EHP), or {@code null}.
+     * @param ehpDelta                   Change in Effective Health (EHP), or {@code null}.
      */
     public record ArmorComparison(
             EquipmentSlot slot,
             CombatMath.ArmorStats candidateSetStats,
             CombatMath.ArmorMetrics candidateSetMetrics,
+            CombatMath.ArmorMetrics equippedSetMetrics,
             int pieceSpecializedProtLevel,
             boolean isEquipped,
             CombatMath.Delta reductionPercentPointDelta,
@@ -80,13 +83,14 @@ public final class GearComparison {
         ItemStack equipped = player.getMainHandItem();
         boolean isEquipped = stack == equipped;
 
+        CombatMath.WeaponMetrics equippedMetrics = null;
         CombatMath.Delta dpsDelta = null;
         CombatMath.Delta critDpsDelta = null;
         CombatMath.Delta hitDelta = null;
 
         if (!isEquipped && GearExtractor.isWeapon(equipped, player)) {
             CombatMath.WeaponStats equippedStats = GearExtractor.extractWeaponStats(equipped, player);
-            CombatMath.WeaponMetrics equippedMetrics = CombatMath.calculateWeaponMetrics(equippedStats, CombatMath.TargetType.GENERAL);
+            equippedMetrics = CombatMath.calculateWeaponMetrics(equippedStats, CombatMath.TargetType.GENERAL);
             dpsDelta = CombatMath.calculateDelta(general.sustainedDps(), equippedMetrics.sustainedDps());
             critDpsDelta = CombatMath.calculateDelta(general.critDps(), equippedMetrics.critDps());
             hitDelta = CombatMath.calculateDelta(general.hitDamage(), equippedMetrics.hitDamage());
@@ -97,6 +101,7 @@ public final class GearComparison {
                 general,
                 undead,
                 arthropod,
+                equippedMetrics,
                 isEquipped,
                 dpsDelta,
                 critDpsDelta,
@@ -132,12 +137,13 @@ public final class GearComparison {
                 maxHealth
         );
 
+        CombatMath.ArmorMetrics equippedSetMetrics = null;
         CombatMath.Delta reductionPointDelta = null;
         CombatMath.Delta ehpDelta = null;
 
         if (!isEquipped) {
             CombatMath.ArmorStats equippedSetStats = GearExtractor.extractFullArmorSet(player, null, null);
-            CombatMath.ArmorMetrics equippedSetMetrics = CombatMath.calculateArmorMetrics(
+            equippedSetMetrics = CombatMath.calculateArmorMetrics(
                     equippedSetStats,
                     incomingDamage,
                     maxHealth
@@ -157,6 +163,7 @@ public final class GearComparison {
                 slot,
                 candidateSetStats,
                 candidateSetMetrics,
+                equippedSetMetrics,
                 pieceStats.specializedProtLevel(),
                 isEquipped,
                 reductionPointDelta,
