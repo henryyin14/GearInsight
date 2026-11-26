@@ -46,28 +46,38 @@ public abstract class GuiGraphicsMixin {
             CallbackInfo ci
     ) {
         ItemStack activeStack = GearCardContext.consumeActiveStack();
-        if (activeStack.isEmpty() || components.isEmpty()) {
-            return;
-        }
+        try {
+            if (activeStack.isEmpty() || components == null || components.isEmpty()) {
+                return;
+            }
+            Minecraft mc = Minecraft.getInstance();
+            if (mc == null || mc.player == null) {
+                return;
+            }
 
-        GuiGraphics self = (GuiGraphics) (Object) this;
-        int width = 0;
-        int height = components.size() == 1 ? -2 : 0;
-        for (ClientTooltipComponent component : components) {
-            width = Math.max(width, component.getWidth(font));
-            height += component.getHeight();
-        }
+            GuiGraphics self = (GuiGraphics) (Object) this;
+            int width = 0;
+            int height = components.size() == 1 ? -2 : 0;
+            for (ClientTooltipComponent component : components) {
+                width = Math.max(width, component.getWidth(font));
+                height += component.getHeight();
+            }
 
-        Vector2ic pos = positioner.positionTooltip(self.guiWidth(), self.guiHeight(), mouseX, mouseY, width, height);
-        GearCardRenderer.renderSideCard(
-                self,
-                font,
-                activeStack,
-                Minecraft.getInstance().player,
-                pos.x(),
-                pos.y(),
-                width,
-                height
-        );
+            Vector2ic pos = positioner.positionTooltip(self.guiWidth(), self.guiHeight(), mouseX, mouseY, width, height);
+            GearCardRenderer.renderSideCard(
+                    self,
+                    font,
+                    activeStack,
+                    mc.player,
+                    pos.x(),
+                    pos.y(),
+                    width,
+                    height
+            );
+        } catch (Throwable t) {
+            GearCardRenderer.logRenderFailureOnce(t);
+        } finally {
+            GearCardContext.clear();
+        }
     }
 }

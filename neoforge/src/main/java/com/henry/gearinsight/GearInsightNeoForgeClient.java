@@ -2,6 +2,7 @@ package com.henry.gearinsight;
 
 import com.henry.gearinsight.client.ui.GearCardContext;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.RenderTooltipEvent;
@@ -20,8 +21,10 @@ public class GearInsightNeoForgeClient {
      */
     public GearInsightNeoForgeClient(IEventBus eventBus) {
         GearInsightClient.init();
-        NeoForge.EVENT_BUS.addListener((RenderTooltipEvent.Pre event) -> {
-            if (!event.getItemStack().isEmpty()) {
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, true, (RenderTooltipEvent.Pre event) -> {
+            if (event.isCanceled() || event.getItemStack().isEmpty()) {
+                GearCardContext.clear();
+            } else {
                 GearCardContext.setActiveStack(event.getItemStack());
             }
         });

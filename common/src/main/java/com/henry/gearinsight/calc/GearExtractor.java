@@ -13,6 +13,7 @@ import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -117,7 +118,7 @@ public final class GearExtractor {
         boolean[] hasModifier = {false};
 
         stack.forEachModifier(slot, (attribute, modifier) -> {
-            if (!attribute.equals(targetAttribute)) {
+            if (!attribute.equals(targetAttribute) || !Double.isFinite(modifier.amount())) {
                 return;
             }
             hasModifier[0] = true;
@@ -133,7 +134,7 @@ public final class GearExtractor {
         for (double mult : addMultipliedTotal) {
             result *= (1.0 + mult);
         }
-        return new AttributeEval(result, hasModifier[0]);
+        return new AttributeEval(Double.isFinite(result) ? result : baseValue, hasModifier[0]);
     }
 
     /**
@@ -144,7 +145,14 @@ public final class GearExtractor {
      * @return Enchantment level, or {@code 0} if absent.
      */
     public static int getEnchantmentLevel(ItemStack stack, ResourceKey<Enchantment> key) {
-        for (Object2IntMap.Entry<Holder<Enchantment>> entry : stack.getEnchantments().entrySet()) {
+        if (stack == null || stack.isEmpty()) {
+            return 0;
+        }
+        ItemEnchantments enchantments = stack.getEnchantments();
+        if (enchantments == null || enchantments.isEmpty()) {
+            return 0;
+        }
+        for (Object2IntMap.Entry<Holder<Enchantment>> entry : enchantments.entrySet()) {
             if (entry.getKey().is(key)) {
                 return entry.getIntValue();
             }
@@ -235,7 +243,7 @@ public final class GearExtractor {
             ItemStack pieceStack = (slot == swapSlot && swapStack != null)
                     ? swapStack
                     : player.getItemBySlot(slot);
-            if (pieceStack.isEmpty()) {
+            if (pieceStack == null || pieceStack.isEmpty()) {
                 continue;
             }
             ArmorPieceStats piece = extractSingleArmorPiece(pieceStack, slot);
@@ -255,12 +263,8 @@ public final class GearExtractor {
      * @return {@link CombatMath.WeaponStats} ready for {@link CombatMath}.
      */
     public static CombatMath.WeaponStats extractWeaponStats(ItemStack stack, Player player) {
-        double baseDamage = player != null
-                ? player.getAttributeBaseValue(Attributes.ATTACK_DAMAGE)
-                : DEFAULT_PLAYER_ATTACK_DAMAGE;
-        double baseSpeed = player != null
-                ? player.getAttributeBaseValue(Attributes.ATTACK_SPEED)
-                : DEFAULT_PLAYER_ATTACK_SPEED;
+        double baseDamage = safeBaseAttribute(player, Attributes.ATTACK_DAMAGE, DEFAULT_PLAYER_ATTACK_DAMAGE);
+        double baseSpeed = safeBaseAttribute(player, Attributes.ATTACK_SPEED, DEFAULT_PLAYER_ATTACK_SPEED);
 
         double effectiveDamage = Math.max(0.0, computeAttributeValue(stack, EquipmentSlot.MAINHAND, Attributes.ATTACK_DAMAGE, baseDamage));
         double effectiveSpeed = Math.max(0.0, computeAttributeValue(stack, EquipmentSlot.MAINHAND, Attributes.ATTACK_SPEED, baseSpeed));
@@ -285,9 +289,7 @@ public final class GearExtractor {
         if (stack == null || stack.isEmpty() || isArmor(stack)) {
             return false;
         }
-        double baseDamage = player != null
-                ? player.getAttributeBaseValue(Attributes.ATTACK_DAMAGE)
-                : DEFAULT_PLAYER_ATTACK_DAMAGE;
+        double baseDamage = safeBaseAttribute(player, Attributes.ATTACK_DAMAGE, DEFAULT_PLAYER_ATTACK_DAMAGE);
 
         AttributeEval evalDamage = evaluateAttribute(stack, EquipmentSlot.MAINHAND, Attributes.ATTACK_DAMAGE, baseDamage);
         if (evalDamage.hasModifier() && evalDamage.value() > baseDamage) {
@@ -297,5 +299,13 @@ public final class GearExtractor {
         return getEnchantmentLevel(stack, Enchantments.SHARPNESS) > 0
                 || getEnchantmentLevel(stack, Enchantments.SMITE) > 0
                 || getEnchantmentLevel(stack, Enchantments.BANE_OF_ARTHROPODS) > 0;
+    }
+
+    private static double safeBaseAttribute(Player player, Holder<Attribute> attr, double fallback) {
+        if (player == null || player.getAttributes() == null || !player.getAttributes().hasAttribute(attr)) {
+            return fallback;
+        }
+        double val = player.getAttributeBaseValue(attr);
+        return Double.isFinite(val) ? val : fallback;
     }
 }

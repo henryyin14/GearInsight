@@ -60,6 +60,7 @@ public final class CombatMath {
      * Vanilla crits multiply base damage by 1.5x before flat enchantment bonuses are added.
      */
     public static WeaponMetrics calculateWeaponMetrics(WeaponStats stats, TargetType target) {
+        double safeBase = sanitize(stats.baseDamage(), 0.0);
         double sharpnessBonus = stats.sharpnessLevel() > 0
                 ? 0.5 * stats.sharpnessLevel() + 0.5
                 : 0.0;
@@ -71,10 +72,10 @@ public final class CombatMath {
         };
 
         double enchantBonus = sharpnessBonus + targetBonus;
-        double safeSpeed = Math.max(0.0, stats.attackSpeed());
+        double safeSpeed = sanitize(stats.attackSpeed(), 0.0);
 
-        double hitDamage = stats.baseDamage() + enchantBonus;
-        double critDamage = stats.baseDamage() * 1.5 + enchantBonus;
+        double hitDamage = safeBase + enchantBonus;
+        double critDamage = safeBase * 1.5 + enchantBonus;
         double sustainedDps = hitDamage * safeSpeed;
         double critDps = critDamage * safeSpeed;
 
@@ -86,9 +87,10 @@ public final class CombatMath {
      * and Effective Health (EHP) for a reference incoming hit damage.
      */
     public static ArmorMetrics calculateArmorMetrics(ArmorStats stats, double incomingDamage, double maxHealth) {
-        double armor = Math.max(0.0, stats.armor());
-        double toughness = Math.max(0.0, stats.toughness());
-        double safeDamage = Math.max(0.0, incomingDamage);
+        double armor = sanitize(stats.armor(), 0.0);
+        double toughness = sanitize(stats.toughness(), 0.0);
+        double safeDamage = sanitize(incomingDamage, 0.0);
+        double safeMaxHealth = sanitize(maxHealth, 0.0);
 
         double effectiveDefense = Math.min(
                 20.0,
@@ -101,7 +103,7 @@ public final class CombatMath {
 
         double totalDamageMultiplier = (1.0 - armorReductionRatio) * (1.0 - enchantReductionRatio);
         double totalReductionRatio = 1.0 - totalDamageMultiplier;
-        double effectiveHealth = maxHealth / Math.max(0.0001, totalDamageMultiplier);
+        double effectiveHealth = safeMaxHealth / Math.max(0.0001, totalDamageMultiplier);
 
         return new ArmorMetrics(armorReductionRatio, enchantReductionRatio, totalReductionRatio, effectiveHealth);
     }
@@ -110,8 +112,15 @@ public final class CombatMath {
      * Computes both absolute and relative percentage differences between a candidate value and equipped baseline.
      */
     public static Delta calculateDelta(double candidate, double equipped) {
+        if (!Double.isFinite(candidate) || !Double.isFinite(equipped)) {
+            return new Delta(0.0, 0.0);
+        }
         double flatDiff = candidate - equipped;
         double percentDiff = Math.abs(equipped) > 1e-6 ? (flatDiff / equipped) * 100.0 : 0.0;
         return new Delta(flatDiff, percentDiff);
+    }
+
+    private static double sanitize(double value, double min) {
+        return Double.isFinite(value) ? Math.max(min, value) : min;
     }
 }

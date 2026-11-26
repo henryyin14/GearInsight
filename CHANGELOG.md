@@ -27,6 +27,13 @@
 * **新增布局与进度条单元测试（`CardLayoutTest`）**
   * 覆盖左右自动翻转、上下屏幕边界钳位及分段进度条计算。
 
+### 稳定性加固（`0.1.0` 实测前修复）
+
+* **防崩溃兜底**：在 `GuiGraphicsMixin` 与 `GearCardRenderer` 加上异常捕获与单次日志限频，遇到异常模组物品时只跳过卡片渲染，绝不闪退客户端。
+* **OpenGL 渲染状态与 Z 轴分层修复**：渲染卡片前重置 `ShaderColor` 与 `defaultBlendFunc`，阴影（399）→ 9-slice 边框（400）→ 图标文字与进度条（401）严格分层并 `flush()`，末尾不再误关全局 `Blend`。
+* **NeoForge 共存清理**：以 `EventPriority.LOWEST` + `receiveCanceled = true` 监听 `RenderTooltipEvent.Pre`，被其他模组取消提示框时立刻清理 `GearCardContext`，杜绝状态残留。
+* **非有限属性安全钳位**：`CombatMath` 与 `GearExtractor` 过滤 `NaN` / `Infinity` 属性及缺失属性槽位。
+
 ### Phase 1：装备实战数值提取与 Tooltip 实时对比（`120010d`）
 
 * **新增 MC 1.21.1 属性与附魔提取器（`GearExtractor`）**

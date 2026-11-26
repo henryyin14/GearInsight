@@ -3,6 +3,7 @@ package com.henry.gearinsight.calc;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CombatMathTest {
 
@@ -126,5 +127,31 @@ class CombatMathTest {
         assertEquals(0.0, armor.enchantReductionRatio(), TOLERANCE);
         assertEquals(0.0, armor.totalReductionRatio(), TOLERANCE);
         assertEquals(20.0, armor.effectiveHealth(), TOLERANCE);
+    }
+
+    @Test
+    void nonFiniteInputsDoNotProduceNaNOrInfinity() {
+        CombatMath.WeaponMetrics weapon = CombatMath.calculateWeaponMetrics(
+                new CombatMath.WeaponStats(Double.NaN, Double.POSITIVE_INFINITY, 0, 0, 0, 0),
+                CombatMath.TargetType.GENERAL
+        );
+        assertTrue(Double.isFinite(weapon.hitDamage()));
+        assertTrue(Double.isFinite(weapon.critDamage()));
+        assertTrue(Double.isFinite(weapon.sustainedDps()));
+        assertTrue(Double.isFinite(weapon.critDps()));
+
+        CombatMath.ArmorMetrics armor = CombatMath.calculateArmorMetrics(
+                new CombatMath.ArmorStats(Double.NaN, Double.NEGATIVE_INFINITY, 0, 0),
+                Double.NaN,
+                Double.POSITIVE_INFINITY
+        );
+        assertTrue(Double.isFinite(armor.armorReductionRatio()));
+        assertTrue(Double.isFinite(armor.enchantReductionRatio()));
+        assertTrue(Double.isFinite(armor.totalReductionRatio()));
+        assertTrue(Double.isFinite(armor.effectiveHealth()));
+
+        CombatMath.Delta delta = CombatMath.calculateDelta(Double.NaN, Double.POSITIVE_INFINITY);
+        assertEquals(0.0, delta.flatDiff(), TOLERANCE);
+        assertEquals(0.0, delta.percentDiff(), TOLERANCE);
     }
 }

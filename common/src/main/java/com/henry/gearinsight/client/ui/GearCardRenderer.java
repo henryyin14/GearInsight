@@ -16,6 +16,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Renders GearInsight's custom vibrant RPG pixel-art comparison side card next to vanilla tooltips.
@@ -39,8 +40,9 @@ public final class GearCardRenderer {
     private static final int ROW_HEIGHT = 11;
     private static final int BAR_HEIGHT = 6;
     private static final int BAR_SEGMENTS = 10;
-    private static final float Z_OFFSET = 400.0F;
+    private static final float Z_SHADOW = 399.0F;
     private static final double EPSILON = 0.05;
+    private static final AtomicBoolean RENDER_ERROR_LOGGED = new AtomicBoolean(false);
 
     private static final int COLOR_SHADOW = 0x66000000;
     private static final int COLOR_WEAPON_TITLE = 0xFFFFD466;
@@ -101,15 +103,30 @@ public final class GearCardRenderer {
             return;
         }
 
-        GearExtractor.GearKind kind = GearExtractor.classify(stack, player);
-        if (kind == GearExtractor.GearKind.WEAPON) {
-            renderWeaponCard(guiGraphics, font, GearComparison.compareWeapon(stack, player),
-                    tooltipX, tooltipY, tooltipW, tooltipH);
-        } else if (kind == GearExtractor.GearKind.ARMOR) {
-            GearComparison.ArmorComparison comparison = GearComparison.compareArmor(stack, player);
-            if (comparison != null) {
-                renderArmorCard(guiGraphics, font, comparison, tooltipX, tooltipY, tooltipW, tooltipH);
+        try {
+            GearExtractor.GearKind kind = GearExtractor.classify(stack, player);
+            if (kind == GearExtractor.GearKind.WEAPON) {
+                renderWeaponCard(guiGraphics, font, GearComparison.compareWeapon(stack, player),
+                        tooltipX, tooltipY, tooltipW, tooltipH);
+            } else if (kind == GearExtractor.GearKind.ARMOR) {
+                GearComparison.ArmorComparison comparison = GearComparison.compareArmor(stack, player);
+                if (comparison != null) {
+                    renderArmorCard(guiGraphics, font, comparison, tooltipX, tooltipY, tooltipW, tooltipH);
+                }
             }
+        } catch (Throwable t) {
+            logRenderFailureOnce(t);
+        }
+    }
+
+    /**
+     * Logs a rendering error once per session without crashing the client.
+     *
+     * @param error Throwable caught during tooltip card rendering.
+     */
+    public static void logRenderFailureOnce(Throwable error) {
+        if (RENDER_ERROR_LOGGED.compareAndSet(false, true)) {
+            Constants.LOG.error("Failed to render GearInsight side card; skipping card to keep client stable.", error);
         }
     }
 
@@ -191,41 +208,44 @@ public final class GearCardRenderer {
         int innerW = cardW - PADDING * 2;
 
         beginCardPass(g);
-        drawCardBackground(g, CARD_WEAPON_TEX, x, y, cardW, cardH);
+        try {
+            drawCardBackground(g, CARD_WEAPON_TEX, x, y, cardW, cardH);
 
-        int cy = y + PADDING;
-        drawIcon(g, 0, x + PADDING, cy - 1);
-        g.drawString(font, title, x + PADDING + 12, cy, COLOR_WEAPON_TITLE, true);
-        if (cmp.isEquipped()) {
-            g.drawString(font, badge, x + cardW - PADDING - font.width(badge), cy, COLOR_TEXT_EQUIPPED, true);
+            int cy = y + PADDING;
+            drawIcon(g, 0, x + PADDING, cy - 1);
+            g.drawString(font, title, x + PADDING + 12, cy, COLOR_WEAPON_TITLE, true);
+            if (cmp.isEquipped()) {
+                g.drawString(font, badge, x + cardW - PADDING - font.width(badge), cy, COLOR_TEXT_EQUIPPED, true);
+            }
+            cy += 11;
+            g.fillGradient(x + PADDING, cy, x + cardW - PADDING, cy + 1, COLOR_WEAPON_DIVIDER_L, COLOR_WEAPON_DIVIDER_R);
+            cy += 4;
+
+            drawSplitRow(g, font, dpsLabel, dpsVal, x + PADDING, cy, innerW, COLOR_TEXT_LABEL, COLOR_TEXT_MAIN);
+            cy += ROW_HEIGHT - 1;
+
+            double eqDps = cmp.equippedMetrics() != null ? cmp.equippedMetrics().sustainedDps() : -1.0;
+            double dpsScale = Math.max(20.0, Math.max(gen.sustainedDps(), Math.max(0.0, eqDps)) * 1.15);
+            drawSegmentedBar(
+                    g,
+                    x + PADDING,
+                    cy,
+                    innerW,
+                    CardLayout.computeBarSegments(gen.sustainedDps(), eqDps, dpsScale, BAR_SEGMENTS),
+                    COLOR_BAR_WEAPON_BASE
+            );
+            cy += BAR_HEIGHT + 4;
+
+            for (CardRow r : extraRows) {
+                drawSplitRow(g, font, r.left(), r.right(), x + PADDING, cy, innerW, r.leftColor(), r.rightColor());
+                cy += ROW_HEIGHT;
+            }
+            if (footer != null) {
+                g.drawString(font, footer, x + PADDING, cy, COLOR_TEXT_MUTED, false);
+            }
+        } finally {
+            endCardPass(g);
         }
-        cy += 11;
-        g.fillGradient(x + PADDING, cy, x + cardW - PADDING, cy + 1, COLOR_WEAPON_DIVIDER_L, COLOR_WEAPON_DIVIDER_R);
-        cy += 4;
-
-        drawSplitRow(g, font, dpsLabel, dpsVal, x + PADDING, cy, innerW, COLOR_TEXT_LABEL, COLOR_TEXT_MAIN);
-        cy += ROW_HEIGHT - 1;
-
-        double eqDps = cmp.equippedMetrics() != null ? cmp.equippedMetrics().sustainedDps() : -1.0;
-        double dpsScale = Math.max(20.0, Math.max(gen.sustainedDps(), Math.max(0.0, eqDps)) * 1.15);
-        drawSegmentedBar(
-                g,
-                x + PADDING,
-                cy,
-                innerW,
-                CardLayout.computeBarSegments(gen.sustainedDps(), eqDps, dpsScale, BAR_SEGMENTS),
-                COLOR_BAR_WEAPON_BASE
-        );
-        cy += BAR_HEIGHT + 4;
-
-        for (CardRow r : extraRows) {
-            drawSplitRow(g, font, r.left(), r.right(), x + PADDING, cy, innerW, r.leftColor(), r.rightColor());
-            cy += ROW_HEIGHT;
-        }
-        if (footer != null) {
-            g.drawString(font, footer, x + PADDING, cy, COLOR_TEXT_MUTED, false);
-        }
-        endCardPass(g);
     }
 
     private static void renderArmorCard(
@@ -282,69 +302,81 @@ public final class GearCardRenderer {
         int innerW = cardW - PADDING * 2;
 
         beginCardPass(g);
-        drawCardBackground(g, CARD_ARMOR_TEX, x, y, cardW, cardH);
+        try {
+            drawCardBackground(g, CARD_ARMOR_TEX, x, y, cardW, cardH);
 
-        int cy = y + PADDING;
-        drawIcon(g, 32, x + PADDING, cy - 1);
-        drawIcon(g, 16, x + PADDING + 10, cy - 1);
-        g.drawString(font, title, x + PADDING + 22, cy, COLOR_ARMOR_TITLE, true);
-        if (cmp.isEquipped()) {
-            g.drawString(font, badge, x + cardW - PADDING - font.width(badge), cy, COLOR_TEXT_EQUIPPED, true);
+            int cy = y + PADDING;
+            drawIcon(g, 32, x + PADDING, cy - 1);
+            drawIcon(g, 16, x + PADDING + 10, cy - 1);
+            g.drawString(font, title, x + PADDING + 22, cy, COLOR_ARMOR_TITLE, true);
+            if (cmp.isEquipped()) {
+                g.drawString(font, badge, x + cardW - PADDING - font.width(badge), cy, COLOR_TEXT_EQUIPPED, true);
+            }
+            cy += 11;
+            g.fillGradient(x + PADDING, cy, x + cardW - PADDING, cy + 1, COLOR_ARMOR_DIVIDER_L, COLOR_ARMOR_DIVIDER_R);
+            cy += 4;
+
+            drawSplitRow(g, font, redLabel, redVal, x + PADDING, cy, innerW, COLOR_TEXT_LABEL, COLOR_TEXT_MAIN);
+            cy += ROW_HEIGHT - 1;
+            drawSegmentedBar(
+                    g,
+                    x + PADDING,
+                    cy,
+                    innerW,
+                    CardLayout.computeBarSegments(candRedPct, eqRedPct, 100.0, BAR_SEGMENTS),
+                    COLOR_BAR_ARMOR_RED
+            );
+            cy += BAR_HEIGHT + 4;
+
+            drawSplitRow(g, font, ehpLabel, ehpVal, x + PADDING, cy, innerW, COLOR_TEXT_LABEL, COLOR_TEXT_MAIN);
+            cy += ROW_HEIGHT - 1;
+            double eqEhp = cmp.equippedSetMetrics() != null ? cmp.equippedSetMetrics().effectiveHealth() : -1.0;
+            double ehpScale = Math.max(100.0, Math.max(m.effectiveHealth(), Math.max(0.0, eqEhp)) * 1.15);
+            drawSegmentedBar(
+                    g,
+                    x + PADDING,
+                    cy,
+                    innerW,
+                    CardLayout.computeBarSegments(m.effectiveHealth(), eqEhp, ehpScale, BAR_SEGMENTS),
+                    COLOR_BAR_ARMOR_EHP
+            );
+            cy += BAR_HEIGHT + 4;
+
+            if (specNote != null) {
+                g.drawString(font, specNote, x + PADDING, cy, COLOR_TEXT_MUTED, false);
+                cy += ROW_HEIGHT;
+            }
+            if (footer != null) {
+                g.drawString(font, footer, x + PADDING, cy, COLOR_TEXT_MUTED, false);
+            }
+        } finally {
+            endCardPass(g);
         }
-        cy += 11;
-        g.fillGradient(x + PADDING, cy, x + cardW - PADDING, cy + 1, COLOR_ARMOR_DIVIDER_L, COLOR_ARMOR_DIVIDER_R);
-        cy += 4;
-
-        drawSplitRow(g, font, redLabel, redVal, x + PADDING, cy, innerW, COLOR_TEXT_LABEL, COLOR_TEXT_MAIN);
-        cy += ROW_HEIGHT - 1;
-        drawSegmentedBar(
-                g,
-                x + PADDING,
-                cy,
-                innerW,
-                CardLayout.computeBarSegments(candRedPct, eqRedPct, 100.0, BAR_SEGMENTS),
-                COLOR_BAR_ARMOR_RED
-        );
-        cy += BAR_HEIGHT + 4;
-
-        drawSplitRow(g, font, ehpLabel, ehpVal, x + PADDING, cy, innerW, COLOR_TEXT_LABEL, COLOR_TEXT_MAIN);
-        cy += ROW_HEIGHT - 1;
-        double eqEhp = cmp.equippedSetMetrics() != null ? cmp.equippedSetMetrics().effectiveHealth() : -1.0;
-        double ehpScale = Math.max(100.0, Math.max(m.effectiveHealth(), Math.max(0.0, eqEhp)) * 1.15);
-        drawSegmentedBar(
-                g,
-                x + PADDING,
-                cy,
-                innerW,
-                CardLayout.computeBarSegments(m.effectiveHealth(), eqEhp, ehpScale, BAR_SEGMENTS),
-                COLOR_BAR_ARMOR_EHP
-        );
-        cy += BAR_HEIGHT + 4;
-
-        if (specNote != null) {
-            g.drawString(font, specNote, x + PADDING, cy, COLOR_TEXT_MUTED, false);
-            cy += ROW_HEIGHT;
-        }
-        if (footer != null) {
-            g.drawString(font, footer, x + PADDING, cy, COLOR_TEXT_MUTED, false);
-        }
-        endCardPass(g);
     }
 
     private static void beginCardPass(GuiGraphics g) {
+        g.flush();
         g.pose().pushPose();
-        g.pose().translate(0.0F, 0.0F, Z_OFFSET);
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
     }
 
     private static void endCardPass(GuiGraphics g) {
-        RenderSystem.disableBlend();
+        g.flush();
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         g.pose().popPose();
     }
 
     private static void drawCardBackground(GuiGraphics g, ResourceLocation tex, int x, int y, int w, int h) {
+        g.pose().translate(0.0F, 0.0F, Z_SHADOW);
         g.fill(x + 2, y + 2, x + w + 2, y + h + 2, COLOR_SHADOW);
+        g.flush();
+
+        g.pose().translate(0.0F, 0.0F, 1.0F);
         drawNineSlice(g, tex, x, y, w, h, SLICE_BORDER, TEX_SIZE);
+
+        g.pose().translate(0.0F, 0.0F, 1.0F);
     }
 
     private static void drawNineSlice(GuiGraphics g, ResourceLocation tex, int x, int y, int w, int h, int b, int texSize) {
