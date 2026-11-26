@@ -1,7 +1,7 @@
 package com.henry.gearinsight.client.ui;
 
 /**
- * Pure, dependency-free layout and segmented progress-bar math for {@link GearCardRenderer}.
+ * Pure, dependency-free layout and fractional progress-bar math for {@link GearCardRenderer}.
  */
 public final class CardLayout {
 
@@ -20,14 +20,13 @@ public final class CardLayout {
     }
 
     /**
-     * Segment counts for a comparative RPG progress bar.
+     * Exact normalized fill ratios in {@code [0.0, 1.0]} for a comparative bar.
      *
-     * @param totalSegments Total segments in the bar.
-     * @param baseFilled    Baseline segments filled in the primary stat color.
-     * @param gainSegments  Additional segments highlighted in green for an upgrade.
-     * @param lossSegments  Missing segments highlighted in red for a downgrade.
+     * @param baseRatio    Normalized end ratio of the base fill.
+     * @param gainEndRatio Normalized end ratio of any green upgrade gain ({@code >= baseRatio}).
+     * @param lossEndRatio Normalized end ratio of any red downgrade loss ({@code >= baseRatio}).
      */
-    public record BarSegments(int totalSegments, int baseFilled, int gainSegments, int lossSegments) {
+    public record BarFill(double baseRatio, double gainEndRatio, double lossEndRatio) {
     }
 
     private CardLayout() {
@@ -82,41 +81,53 @@ public final class CardLayout {
     }
 
     /**
-     * Computes segmented RPG bar counts comparing a candidate stat against an optional equipped baseline.
+     * Computes the true-proportion maximum scale for a comparative metric bar.
+     * When comparing against an equipped baseline, the stronger value defines 100% of the bar width.
      *
      * @param candidate          Candidate metric value.
-     * @param equippedOrNegative Equipped baseline metric, or a negative value when no baseline applies.
-     * @param scaleMax           Maximum reference value corresponding to a full bar.
-     * @param totalSegments      Total number of segments in the bar.
-     * @return Computed {@link BarSegments}.
+     * @param equippedOrNegative Equipped baseline metric, or negative when standalone.
+     * @param standaloneMinScale Minimum reference scale used when no baseline is active.
+     * @return Positive scale maximum.
      */
-    public static BarSegments computeBarSegments(
-            double candidate,
-            double equippedOrNegative,
-            double scaleMax,
-            int totalSegments
-    ) {
-        if (totalSegments <= 0) {
-            return new BarSegments(0, 0, 0, 0);
+    public static double computeBarScale(double candidate, double equippedOrNegative, double standaloneMinScale) {
+        double safeCand = sanitizeNonNegative(candidate);
+        if (Double.isFinite(equippedOrNegative) && equippedOrNegative >= 0.0) {
+            return Math.max(1e-6, Math.max(safeCand, equippedOrNegative));
         }
-        double safeScale = Math.max(1e-6, scaleMax);
-        int candSegs = clampSegments(Math.round((candidate / safeScale) * totalSegments), totalSegments);
-
-        if (equippedOrNegative < 0.0) {
-            return new BarSegments(totalSegments, candSegs, 0, 0);
-        }
-
-        int eqSegs = clampSegments(Math.round((equippedOrNegative / safeScale) * totalSegments), totalSegments);
-        if (candSegs > eqSegs) {
-            return new BarSegments(totalSegments, eqSegs, candSegs - eqSegs, 0);
-        }
-        if (candSegs < eqSegs) {
-            return new BarSegments(totalSegments, candSegs, 0, eqSegs - candSegs);
-        }
-        return new BarSegments(totalSegments, candSegs, 0, 0);
+        return Math.max(Math.max(1e-6, standaloneMinScale), safeCand);
     }
 
-    private static int clampSegments(long value, int max) {
-        return (int) Math.max(0L, Math.min(max, value));
+    /**
+     * Computes exact normalized ratios for continuous/partial-cell comparative bar rendering.
+     *
+     * @param candidate          Candidate metric value.
+     * @param equippedOrNegative Equipped baseline metric, or negative when no baseline applies.
+     * @param scaleMax           Positive reference value representing 100% fill.
+     * @return Normalized {@link BarFill} in {@code [0.0, 1.0]}.
+     */
+    public static BarFill computeBarFill(double candidate, double equippedOrNegative, double scaleMax) {
+        double safeScale = Double.isFinite(scaleMax) && scaleMax > 1e-6 ? scaleMax : 1e-6;
+        double candRatio = clamp01(sanitizeNonNegative(candidate) / safeScale);
+
+        if (!Double.isFinite(equippedOrNegative) || equippedOrNegative < 0.0) {
+            return new BarFill(candRatio, candRatio, candRatio);
+        }
+
+        double eqRatio = clamp01(sanitizeNonNegative(equippedOrNegative) / safeScale);
+        if (candRatio >= eqRatio) {
+            return new BarFill(eqRatio, candRatio, candRatio);
+        }
+        return new BarFill(candRatio, candRatio, eqRatio);
+    }
+
+    private static double sanitizeNonNegative(double value) {
+        return Double.isFinite(value) ? Math.max(0.0, value) : 0.0;
+    }
+
+    private static double clamp01(double value) {
+        if (!Double.isFinite(value)) {
+            return 0.0;
+        }
+        return Math.max(0.0, Math.min(1.0, value));
     }
 }

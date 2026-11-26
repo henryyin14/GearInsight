@@ -10,23 +10,20 @@ Stop guessing whether a **Smite V Axe** beats a **Sharpness V Sword**, or how mu
 ## Features
 
 ### Visual RPG Side-Card UI
-* **Side-by-Side Without Clutter**: floats cleanly next to the vanilla tooltip and automatically flips to the opposite side near screen edges
-* **Vibrant Pixel-Art Frames & Icons**: beveled gold weapon frame and cyan-gold armor frame with custom pixel sword, shield, and heart icons
-* **Segmented Comparison Bars**: 10-segment RPG bars highlight exact stat gains in emerald green and downgrades in crimson red alongside `▲ / ▼` deltas
+* **Compact by Default, Detailed on `[Shift]`**: hover normally for a clean, unobtrusive summary; hold `Shift` anytime to expand full enchantment numerical bonuses and 4-piece armor set totals
+* **Vibrant Pixel-Art Frames & Icons**: beveled gold weapon frame and cyan-gold armor frame with custom pixel sword, shield, and heart icons, flipping automatically near screen edges
+* **True-Ratio 10-Cell RPG Bars**: chunky RPG grid cells with fractional pixel-accurate fills highlight exact upgrades in emerald green and downgrades in crimson red
 
 ### Weapon Combat Insight
-Hover over any sword, axe, or modded melee weapon to immediately see:
-* **Sustained DPS** & **Crit DPS** (accounting for weapon attack speed and Minecraft's 1.5× critical hit multiplier)
-* **Hit / Crit Damage** with **Sharpness** bonuses included
-* **Situational Target Breakdowns**: automatic **vs Undead** (Smite) and **vs Arthropod** (Bane of Arthropods) DPS lines, plus a **Fire Aspect** indicator
-* **Live Main-Hand Comparison**: green `▲` / red `▼` flat and percentage deltas against your currently equipped main-hand weapon
+Hover over any sword, axe, trident, mace, or modded melee weapon to immediately see:
+* **Side-by-Side Normal vs Crit Columns**: Hit Damage, corresponding DPS, and clean numeric deltas (`▲ +6.4` / `▼ -1.4`) against your equipped main-hand weapon
+* **Hold `[Shift]` Enchantment Breakdown**: see concrete numeric effects for **Sharpness**, **Smite**, **Bane of Arthropods**, **Impaling**, **Fire Aspect**, **Sweeping Edge**, **Knockback**, **Looting**, **Density**, **Breach**, and **Wind Burst**
 
 ### Armor Defense & Effective Health (EHP)
 Hover over any helmet, chestplate, leggings, or boots to see the **true net impact** on your survival:
-* **Full 4-Piece Virtual Swap**: instead of showing misleading single-piece stats, GearInsight swaps the hovered piece into your current armor set to account for Minecraft's nonlinear armor, toughness, and Protection EPF scaling
-* **Combined Damage Reduction %**: accurate 1.21.1 armor + toughness attenuation stacked with Protection EPF (against a standard 10-damage / 5-heart reference hit)
-* **Effective Health (EHP)**: shows how much raw damage your current health pool can actually absorb with that setup
-* **Situational Protection Clarity**: Fire, Blast, and Projectile Protection are shown separately as a reminder instead of artificially inflating general melee EHP
+* **Full 4-Piece Virtual Swap**: swaps the hovered piece into your current armor set to account for Minecraft's nonlinear armor, toughness, and Protection EPF scaling
+* **Combined Damage Reduction % & EHP**: accurate 1.21.1 reduction % on a true `0–100%` bar and Effective Health (`EHP`) delta against a 10-damage reference hit
+* **Hold `[Shift]` Set & Enchant Details**: reveals your swapped 4-piece `Armor | Toughness | Protection` totals plus concrete bonuses for **Protection**, **Fire/Blast/Projectile Protection**, **Feather Falling**, **Thorns**, **Respiration**, **Depth Strider**, **Soul Speed**, and **Swift Sneak**
 
 ### Pure Client-Side & Modpack Friendly
 * **Zero Server Requirements**: install only on your client—works seamlessly in singleplayer, LAN worlds, and vanilla or third-party multiplayer servers

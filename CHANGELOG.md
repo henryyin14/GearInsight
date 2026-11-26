@@ -27,12 +27,16 @@
 * **新增布局与进度条单元测试（`CardLayoutTest`）**
   * 覆盖左右自动翻转、上下屏幕边界钳位及分段进度条计算。
 
-### 稳定性加固（`0.1.0` 实测前修复）
+* **稳定性加固（`0.1.0` 实测前修复）**
+  * **防崩溃兜底**：在 `GuiGraphicsMixin` 与 `GearCardRenderer` 加上异常捕获与单次日志限频，遇到异常模组物品时只跳过卡片渲染，绝不闪退客户端。
+  * **OpenGL 渲染状态与 Z 轴分层修复**：渲染卡片前重置 `ShaderColor` 与 `defaultBlendFunc`，阴影（399）→ 9-slice 边框（400）→ 图标文字与进度条（401）严格分层并 `flush()`，末尾不再误关全局 `Blend`。
+  * **NeoForge 共存清理**：以 `EventPriority.LOWEST` + `receiveCanceled = true` 监听 `RenderTooltipEvent.Pre`，被其他模组取消提示框时立刻清理 `GearCardContext`，杜绝状态残留。
+  * **非有限属性安全钳位**：`CombatMath` 与 `GearExtractor` 过滤 `NaN` / `Infinity` 属性及缺失属性槽位。
 
-* **防崩溃兜底**：在 `GuiGraphicsMixin` 与 `GearCardRenderer` 加上异常捕获与单次日志限频，遇到异常模组物品时只跳过卡片渲染，绝不闪退客户端。
-* **OpenGL 渲染状态与 Z 轴分层修复**：渲染卡片前重置 `ShaderColor` 与 `defaultBlendFunc`，阴影（399）→ 9-slice 边框（400）→ 图标文字与进度条（401）严格分层并 `flush()`，末尾不再误关全局 `Blend`。
-* **NeoForge 共存清理**：以 `EventPriority.LOWEST` + `receiveCanceled = true` 监听 `RenderTooltipEvent.Pre`，被其他模组取消提示框时立刻清理 `GearCardContext`，杜绝状态残留。
-* **非有限属性安全钳位**：`CombatMath` 与 `GearExtractor` 过滤 `NaN` / `Infinity` 属性及缺失属性槽位。
+* **卡片布局与交互精修（V4 版）**
+  * **粗格子 + 非整格真实比例条**：保留 10 格 RPG 粗格子分隔线，支持单格内按精确像素比例填充（如综合减伤严格对应 `0–100%`，DPS / EHP 严格对应 `实际数值 / max(候选, 已装备)`）。
+  * **武器双栏并列与纯数值差值**：将 `普攻` 与 `暴击` 并列分栏展示各自单次伤害、对应 DPS 与纯数值差值（去掉百分比），下方配一条统一 DPS 比例条；防具等效生命（EHP）同步去掉百分比括号，仅保留净增量数值。
+  * **默认极简 + 按住 `Shift` 展开详情（`EnchantmentBonusExtractor`）**：平时悬停保持小巧紧凑；按住 `Shift` 时展开武器附魔真实数值收益（锋利/亡灵/节肢/穿刺/火焰附加/横扫之刃/抢夺/击退/致密/破甲/风爆，左右对齐无省略号）及防具四件套总属性三栏与防具附魔收益（保护/专项保护/摔落/荆棘/水下呼吸/深海探索者/灵魂疾行/迅捷潜行）。
 
 ### Phase 1：装备实战数值提取与 Tooltip 实时对比（`120010d`）
 
